@@ -3,14 +3,8 @@ import type { Metadata } from 'next';
 import { db } from '@/lib/db';
 import { withCovers } from '@/lib/covers';
 import CoverImg from '@/components/cover-img';
+import { escapeLike, normalizeQuery as normalizeQ } from '@/lib/like';
 import { GENRE_NAME_KO, gradientFor, fmt } from '@/lib/thumb';
-
-const MAX_Q = 50;
-
-function normalizeQ(raw: string | string[] | undefined): string {
-  const v = Array.isArray(raw) ? raw[0] : raw;
-  return (v ?? '').trim().slice(0, MAX_Q);
-}
 
 async function loadSeries(q: string) {
   const rows = await db.series.findMany({
@@ -18,8 +12,8 @@ async function loadSeries(q: string) {
       deletedAt: null,
       isAdult: false,
       OR: [
-        { title: { contains: q, mode: 'insensitive' } },
-        { description: { contains: q, mode: 'insensitive' } },
+        { title: { contains: escapeLike(q), mode: 'insensitive' } },
+        { description: { contains: escapeLike(q), mode: 'insensitive' } },
       ],
     },
     orderBy: [{ viewsTotal: 'desc' }, { id: 'desc' }],
@@ -38,8 +32,8 @@ async function loadAuthors(q: string) {
       status: 'ACTIVE',
       deletedAt: null,
       OR: [
-        { displayName: { contains: q, mode: 'insensitive' } },
-        { handle: { contains: q, mode: 'insensitive' } },
+        { displayName: { contains: escapeLike(q), mode: 'insensitive' } },
+        { handle: { contains: escapeLike(q), mode: 'insensitive' } },
       ],
     },
     take: 10,

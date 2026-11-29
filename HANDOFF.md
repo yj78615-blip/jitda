@@ -94,7 +94,6 @@ npx tsc --noEmit  # 커밋 전 필수
 ## 5. 남은 할 일 (우선순위 순)
 
 - [ ] 위 3번의 라이브 확인 3가지
-- [ ] 검색 API `/api/v1/search` 정리: 대소문자 구분, 성인 작품 필터 없음, `%`·`_` 이중 이스케이프. (`/search` 화면은 DB 를 직접 읽어 영향 없음)
 - [ ] 커버 제거 (PATCH 가 `cover_image_id: null` 을 지원하지 않음)
 - [ ] 미사용 이미지 정리 배치 (교체 전 커버, 회차에 안 붙은 업로드)
 - [ ] 작품 목록 API 에 잘못된 커서를 주면 400 이 아니라 500
@@ -162,6 +161,7 @@ npx tsc --noEmit  # 커밋 전 필수
 | **CSR 페이지 배포 확인** | HTML grep 무효. `/_next/static/chunks/app/*/page-*.js` 청크를 받아 grep |
 | **`/studio` 미들웨어** | refresh 쿠키 **존재 여부**만 본다. 실제 권한은 API 가 검사 |
 | **searchParams** | 값이 `string \| string[]`. 같은 키가 두 번 오면 배열 |
+| **Prisma `contains`** | `%`·`_` 를 이스케이프하지 않는다 (`contains: '%'` 가 전부 매칭). 사용자 검색어는 `src/lib/like.ts` 의 `escapeLike()` 를 거칠 것 |
 
 ---
 

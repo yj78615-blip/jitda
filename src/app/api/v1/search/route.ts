@@ -2,20 +2,25 @@ import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import { withErrors, jsonOk, badRequest } from '@/lib/api-error';
 import type { Prisma } from '@prisma/client';
+import { escapeLike, normalizeQuery } from '@/lib/like';
+
+const TYPES = ['all', 'series', 'episode', 'post', 'user'];
 
 export const runtime = 'nodejs';
 
 export const GET = withErrors(async (req: NextRequest) => {
   const { searchParams } = new URL(req.url);
-  const q = searchParams.get('q')?.trim();
+  const q = normalizeQuery(searchParams.get('q'));
   const type = searchParams.get('type') ?? 'all';
   const genre = searchParams.get('genre');
   const limit = Math.min(Math.max(1, parseInt(searchParams.get('limit') ?? '20', 10) || 20), 50);
   const offset = Math.max(0, parseInt(searchParams.get('offset') ?? '0', 10) || 0);
 
-  if (!q || q.length < 1) throw badRequest('검색어를 입력해주세요.');
+  if (!q) throw badRequest('검색어를 입력해주세요.');
+  if (!TYPES.includes(type)) throw badRequest('type 은 all·series·episode·post·user 중 하나입니다.');
 
-  const keyword = q.replace(/[%_]/g, '\\$&');
+  // 대소문자 무시 + %·_ 를 글자 그대로
+  const like = { contains: escapeLike(q), mode: 'insensitive' as const };
 
   const results: Record<string, unknown[]> = {};
   let total = 0;
@@ -23,10 +28,8 @@ export const GET = withErrors(async (req: NextRequest) => {
   if (type === 'all' || type === 'series') {
     const where: Prisma.SeriesWhereInput = {
       deletedAt: null,
-      OR: [
-        { title: { contains: keyword } },
-        { description: { contains: keyword } },
-      ],
+      isAdult: false,
+      OR: [{ title: like }, { description: like }],
     };
     if (genre) {
       where.tags = { some: { tag: { slug: genre, isGenre: true } } };
@@ -52,8 +55,9 @@ export const GET = withErrors(async (req: NextRequest) => {
 
   if (type === 'all' || type === 'episode') {
     const where: Prisma.EpisodeWhereInput = {
-      deletedAt: null, publishedAt: { not: null, lte: new Date() },
-      title: { contains: keyword },
+      deletedAt: null, isAdult: false, publishedAt: { not: null, lte: new Date() },
+      series: { deletedAt: null, isAdult: false },
+      title: like,
     };
     const [items, count] = await Promise.all([
       db.episode.findMany({
@@ -75,11 +79,8 @@ export const GET = withErrors(async (req: NextRequest) => {
 
   if (type === 'all' || type === 'post') {
     const where: Prisma.PostWhereInput = {
-      deletedAt: null, publishedAt: { not: null, lte: new Date() },
-      OR: [
-        { title: { contains: keyword } },
-        { description: { contains: keyword } },
-      ],
+      deletedAt: null, isAdult: false, publishedAt: { not: null, lte: new Date() },
+      OR: [{ title: like }, { description: like }],
     };
     const [items, count] = await Promise.all([
       db.post.findMany({
@@ -101,12 +102,8 @@ export const GET = withErrors(async (req: NextRequest) => {
 
   if (type === 'all' || type === 'user') {
     const where: Prisma.UserWhereInput = {
-      status: 'ACTIVE',
-      OR: [
-        { displayName: { contains: keyword } },
-        { handle: { contains: keyword } },
-        { bio: { contains: keyword } },
-      ],
+      status: 'ACTIVE', deletedAt: null,
+      OR: [{ displayName: like }, { handle: like }, { bio: like }],
     };
     const [items, count] = await Promise.all([
       db.user.findMany({
