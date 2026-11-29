@@ -1,7 +1,7 @@
-# 짓다(IF) 인수인계 · 2026-08-02
+# 짓다(IF) 인수인계 · 2026-11-29
 
-다른 환경(다른 PC · 다른 세션)에서 이어서 작업하기 위한 문서.
-새 세션 첫 메시지로 이 파일 내용을 붙여넣거나 `HANDOFF.md 읽고 이어서 작업해줘` 라고 하면 됨.
+다른 PC·새 세션에서 이어서 작업하기 위한 문서.
+새 세션에서 `HANDOFF.md 읽고 이어서 작업해줘` 라고 하면 된다.
 
 ---
 
@@ -13,18 +13,19 @@
 | 저장소 | `https://github.com/yj78615-blip/jitda` |
 | 배포 | `https://jitda-epl2.vercel.app` (Vercel Hobby) |
 | 로컬 경로 | `C:\Users\kor\jitda` |
-| 브랜치 | `main` (직접 푸시 중, PR 없음) |
-| 최신 커밋 | `4ca2bef` |
+| 브랜치 | `main` (직접 푸시, PR 없음) |
+| 최신 커밋 | `991495d` (이 문서 커밋 직전) |
+| 데이터 | 실제 작품 없음. 시리즈·유저는 전부 테스트용 |
 
 **스택**
 - Next.js 15 App Router (Server Components + `'use client'` 혼용)
 - Prisma ORM + Supabase PostgreSQL (도쿄 `ap-northeast-1`)
-- Supabase Storage (버킷명 `images`) — presigned URL 업로드
-- Vercel 서버리스, 함수 리전 **`hnd1`(도쿄)** 로 고정 (`vercel.json`)
+- Supabase Storage (버킷 `images`) — 서명 URL 로 브라우저가 직접 업로드
+- Vercel 서버리스, 함수 리전 **`hnd1`(도쿄)** 고정 (`vercel.json`)
 
 ---
 
-## 2. 환경 설정 (새 PC 세팅)
+## 2. 환경 설정 (새 PC)
 
 ```bash
 git clone https://github.com/yj78615-blip/jitda.git
@@ -33,169 +34,138 @@ npm install
 npx prisma generate
 ```
 
-**`.env` 파일이 필요함 (gitignore 되어 있어 clone 에 안 딸려옴).**
-기존 PC `C:\Users\kor\jitda\.env` 를 복사하거나, Vercel 대시보드 환경변수에서 재구성.
+`.env` 는 gitignore 라 clone 에 안 딸려온다. 기존 PC 의 `C:\Users\kor\jitda\.env` 를 복사하거나 Vercel 환경변수에서 재구성.
 
-필요한 키:
-```
-DATABASE_URL       # Supabase transaction pooler, 포트 6543, pgbouncer=true&connection_limit=1
-DIRECT_URL         # 포트 5432 (Prisma migrate 용)
-SUPABASE_URL       # https://<project-id>.supabase.co
-SUPABASE_SERVICE_ROLE_KEY   # ⚠️ 절대 채팅·커밋에 노출 금지
-JWT_SECRET 등 인증 관련 (`.env.example` 참고)
-```
-
-> `.env.example` 에 키 이름 목록 있음. 값은 Supabase / Vercel 대시보드에서.
+현재 로컬 `.env` 키: `DATABASE_URL`, `DIRECT_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `NODE_ENV`, `APP_URL`, `JWT_ISSUER`
+- `DATABASE_URL` 은 transaction pooler(6543) + `pgbouncer=true&connection_limit=1`
+- **로컬엔 `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY` 가 없다** → 로컬에선 이미지 업로드가 500 (Vercel 에는 있음). 실제 업로드를 로컬에서 시험하려면 추가 필요. 값은 채팅·커밋에 절대 노출 금지
+- `.env.example` 은 옛 구상(S3·Resend 등) 기준이라 실제와 다름
 
 ```bash
-npm run dev      # 로컬 개발 (localhost:3000)
-npx tsc --noEmit # 타입 체크 — 커밋 전 필수 (아래 6번 참고)
+npm run dev       # 개발 서버
+npx tsc --noEmit  # 커밋 전 필수
 ```
+
+> 로컬 개발 서버도 **운영 DB** 에 붙는다. 시험은 데모 계정으로만, 작품 데이터를 바꾸는 시험은 존재하지 않는 ID 나 요청 가로채기로 한다.
 
 ---
 
-## 3. 이번 세션(2026-08-02)에 한 일
+## 3. 2026-11-24 ~ 29 세션에 한 일
 
-### 핵심 성과: 홈 로딩 6초 → 0.46초 (13배)
+시작 시점에 **Supabase 무료 프로젝트가 장기 미사용으로 일시정지**돼 라이브 홈이 500 이었다. 대시보드에서 복구 → 약 3분 뒤 정상.
 
-**진단 과정**
-1. 사용자 "로딩이 길다" → DevTools Network waterfall 확인 (document 5.76s, refresh 3.47s, me 재시도 2.14s = 총 11초)
-2. **1차 오진**: 콜드 스타트로 결론 → `keep-warm` GitHub Actions cron 배포 (5분마다 health 핑)
-3. keep-warm 배포 후 재측정 → **변화 없음** (5.96s → 6.30s). 웜인데도 느림 = 콜드 스타트 아님
-4. `.env` 확인 → DB 커넥션 설정은 이미 최적 (pooler 6543 + pgbouncer + 도쿄)
-5. **`curl -sI <url>/api/v1/health | grep x-vercel-id`** → `icn1::iad1::...`
-   → **함수가 미국(iad1) 에서 실행 중, DB 는 도쿄.** 쿼리마다 태평양 왕복 ~180ms
-6. `vercel.json` 에 `{"regions": ["hnd1"]}` 추가 → 재배포 45초 → `icn1::hnd1::...` → **0.46초**
-7. keep-warm 은 무용지물이 되어 제거
+| 커밋 | 내용 |
+|---|---|
+| `a4b3231` | **액세스 토큰을 메모리에만 보관** (localStorage 금지, 보안 명세 §3.3). 부팅 시 `/refresh` 1회로 복원. 탭 간 경합은 Web Locks, 응답 유실은 서버 10초 회전 유예 |
+| `34dbcbd` | 인증 E2E 필터 수정 |
+| `2d3d9cb` | **홈 500 수정**: 연결 1개에서 3개 탭 쿼리가 줄 서다 P2024. 보이는 탭만 조회 + `unstable_cache` 60초, 작품·포스트·회차 변경 API 가 `revalidateHome()` 으로 즉시 비움 |
+| `c08561c` | 500 응답의 내부 오류 메시지 노출 차단(`jsonError` 한 곳), `CREATOR` 역할 토큰 거절 수정, `/search` 죽은 링크·`void op` 제거 |
+| `6ae8f8c` | **스튜디오 시리즈 정보 편집** (제목·소개·장르·연재 상태). 장르만 고쳐도 자유 태그가 지워지던 API 버그, 완결·휴재가 연재중으로 보이던 비교 버그 수정 |
+| `3a09d86` | **시리즈 커버 업로드·표시**. 업로드 코드를 `src/lib/upload-image.ts` 로 통합. 커버는 `src/lib/covers.ts` 의 `withCovers()` 로 붙임(Series–Image 관계 없음, 마이그레이션 없음) |
+| `f0745df` | **오래 열어 둔 탭의 401**: 인증 요청을 `authFetch` 로 통합, 401 이면 refresh 1회 후 재시도. 다른 탭에서 계정이 바뀌면 보내지 않음 |
+| `02e39ff` | 900px 이하에서 전역 계정 버튼이 스튜디오 메뉴·홈 검색창을 가리던 문제, 뷰어에선 숨김. 스튜디오 여백을 덮던 옛 CSS 제거 |
+| `2f1219b` | 뷰어 작품 이름이 비던 버그 (API 응답 `{ series }` 를 풀지 않음) |
+| `991495d` | **검색 페이지 `/search`** + 홈·작품 페이지 검색창 동작. opencode 무료 모델이 작성 (6번 참고) |
 
-**커밋 로그**
-```
-4ca2bef chore: keep-warm workflow 제거 + 2026-08-02 23:00 회고
-8dcf8ba perf(deploy): 함수 리전을 도쿄(hnd1) 로 고정   ← 핵심
-6a5d666 chore(ci): keep-warm 에 홈 SSR 함수도 핑        (제거됨)
-5cbd74c docs: 2026-08-02 21:52 세션 회고 추가
-640f710 chore(ci): Vercel 콜드 스타트 방지용 keep-warm cron 추가  (제거됨)
-```
-
-### 성능 진단 레시피 (재사용)
-
-```bash
-# 함수 실행 리전 확인 — X-Vercel-Id 형식: <edge>::<function>::<id>
-curl -sI https://jitda-epl2.vercel.app/api/v1/health | grep -i x-vercel-id
-
-# 응답시간 5회 측정
-for i in 1 2 3 4 5; do
-  curl -sS -o /dev/null -w "%{http_code} total=%{time_total}s ttfb=%{time_starttransfer}s\n" \
-    --max-time 30 https://jitda-epl2.vercel.app/
-done
-```
+**라이브에서 아직 확인 못 한 것** (로그인 필요, 첫 실제 작품 올릴 때 확인)
+1. 로그인 후 새로고침해도 유지되는지
+2. 정보 편집에서 커버 저장 → 홈에 바로 보이는지
+3. 회차 편집에서 이미지 추가 → 뷰어에 나오는지 (업로드 코드가 바뀌어 실제 Storage 업로드는 미검증)
 
 ---
 
-## 4. 직전 세션(2026-07-24)까지의 기능 현황
+## 4. 구조 메모 (이번에 바뀐 핵심)
 
-**완료된 것**
-- 이미지 업로드 파이프라인 (presigned URL 방식)
-  - `POST /api/v1/images/upload` → 서명 URL 발급
-  - 클라가 Supabase Storage 로 직접 `PUT` (Vercel 4.5MiB body 한계 우회)
-  - `PATCH /api/v1/images/{id}` 로 `status: READY` + `url` 갱신
-- 회차 생성 (`POST /api/v1/series/{id}/episodes`) — `$transaction` timeout 30초, 이미지 순서 `Promise.all` 병렬
-- 웹툰 세로 스크롤 뷰어 (`/episodes/{id}`)
-- 스튜디오 (`/studio`) — 작품/회차 업로드, 회차 관리 인라인 확장, 작품 삭제
-- 회차 편집 페이지 (`/studio/episodes/{id}/edit`) — 기존/신규 이미지 혼합, discriminated union 상태
-- 회원가입 handle 규칙 (`[a-z0-9_.\-]` 3~20자, 라벨 `@아이디`)
-- soft-delete 된 회차도 자동 번호 max 계산에 포함 (재사용 충돌 방지)
+**인증** — `src/lib/auth-context.tsx`
+- 액세스 토큰은 모듈 변수(메모리). 새로고침하면 refresh 쿠키(`__Host-jitda_refresh`)로 복원
+- 인증 API 호출은 반드시 `authFetch(url, init)` 사용. 직접 `Bearer` 붙이지 말 것 (`getAccessToken` 은 삭제됨)
+- refresh 토큰은 1회용 회전. `src/app/api/v1/auth/refresh/route.ts` 가 **교체 후 10초 안**의 재사용만 허용(응답 유실 구제). 로그아웃된 토큰은 유예 없음
 
-**회고 문서** — `retros/` 폴더에 시간순 정리
-```
-retros/2026-07-22-1702.md
-retros/2026-07-23-2100.md
-retros/2026-07-23-2300.md
-retros/2026-07-24-0100.md
-retros/2026-07-24-0300.md
-retros/2026-08-02-2152.md   ← 콜드 스타트 오진 기록
-retros/2026-08-02-2300.md   ← 리전 미스매치 정답
-```
+**홈 캐시** — `src/app/page.tsx`, `src/lib/home-cache.ts`
+- 홈 데이터는 `unstable_cache`(태그 `home`, 60초). 작품·포스트·회차를 바꾸는 API 를 새로 만들면 성공 응답 전에 `revalidateHome()` 호출
+- 조회수·예약 공개는 최대 60초 + 다음 방문 1회 늦게 반영
+
+**이미지** — `uploadImage(file, purpose)` 하나로 init → Storage PUT → READY. 형식(JPG·PNG·WebP·GIF)·20MB 를 미리 검사
+
+**썸네일** — `src/lib/thumb.ts`(`gradientFor`, `fmt`, `GENRE_NAME_KO`), `src/components/cover-img.tsx`
 
 ---
 
 ## 5. 남은 할 일 (우선순위 순)
 
-### 성능
-- [ ] **인증 waterfall 최적화** — 현재 `/me` 401 → `/refresh` → `/me` 재호출 3단 직렬.
-      클라에서 액세스 토큰 만료를 미리 판단해 `refresh` 부터 치면 한 왕복 절약.
-      파일: `src/lib/auth-context.tsx`
-- [ ] `/search` 라우트 없는데 어딘가 `<Link href="/search">` prefetch 중 → 404 발생.
-      `grep -rn 'href="/search"' src/` 로 찾아 제거
-
-### 기능
-- [ ] 업로드 파이프라인 helper 추출 — `init → PUT → PATCH READY` 흐름이
-      `src/app/studio/page.tsx` 의 `NewEpisodeForm` 과
-      `src/app/studio/episodes/[id]/edit/page.tsx` 에 중복
-- [ ] 회차 편집 후 스튜디오 복귀 시 목록 자동 갱신 (현재 수동 새로고침 필요)
-- [ ] 시리즈 편집 UI (`PATCH /api/v1/series/{id}` — 제목·소개·장르·커버)
-
-### 정리 / 부채
-- [ ] `src/lib/api-error.ts` 의 `jsonError` 가 프로덕션에서도 내부 에러 메시지 노출 중.
-      진단 끝났으니 generic 메시지로 되돌릴 것
-- [ ] `src/lib/security/headers.ts` — prod `script-src` 에 `'unsafe-inline'`.
-      RSC 하이드레이션 때문에 넣었으나 nonce 방식으로 업그레이드 필요
-- [ ] `src/app/api/v1/series/route.ts` 의 죽은 코드 `void op;` 제거
-- [ ] orphan 이미지 정리 배치 (업로드했으나 회차에 붙지 않은 것)
-- [ ] Auth happy-path 스모크 테스트
-- [ ] `REFLECTION.md` (peer review PR #1 요청 사항)
-- [ ] 사용자 원본 이미지가 저해상도인 문제 — 뷰어에서 흐리게 보임. 원인 규명 필요
+- [ ] 위 3번의 라이브 확인 3가지
+- [ ] 검색 API `/api/v1/search` 정리: 대소문자 구분, 성인 작품 필터 없음, `%`·`_` 이중 이스케이프. (`/search` 화면은 DB 를 직접 읽어 영향 없음)
+- [ ] 커버 제거 (PATCH 가 `cover_image_id: null` 을 지원하지 않음)
+- [ ] 미사용 이미지 정리 배치 (교체 전 커버, 회차에 안 붙은 업로드)
+- [ ] 작품 목록 API 에 잘못된 커서를 주면 400 이 아니라 500
+- [ ] 만료된 탭에서 작가 페이지 진입 시 팔로우 상태가 잠깐 틀리게 보임 (`GET /follow` 가 만료를 401 이 아닌 false 로 응답)
+- [ ] 흰 배경 커버에서 홈 순위 숫자가 흐림
+- [ ] `src/lib/security/headers.ts` prod `script-src 'unsafe-inline'` → nonce 방식
+- [ ] `src/lib/storage.ts` 의 미사용 `uploadImageServerSide` 삭제
+- [ ] `REFLECTION.md` (peer review PR #1 요청)
+- [ ] 뷰어에서 원본 이미지가 흐리게 보이는 문제 원인 규명
 
 ---
 
-## 6. 작업 규칙 (이 프로젝트에서 지킬 것)
+## 6. opencode 위임 파이프라인 (2026-11-29 시범 성공)
 
-### 언어
-- 모든 대화·주석·커밋 메시지 **한국어**
+목업·기존 패턴을 따르는 **화면 작업**은 opencode 무료 모델에 맡기고 Claude 가 검수하는 방식이 통했다.
 
-### 커밋
-- **검증 끝나면 즉시 커밋** (한 싸이클 = 한 커밋)
-- `git checkout -- <file>` 로 파일 전체 원복 금지 (과거 작업 유실 사고 있었음)
-- 커밋 메시지 형식: `type(scope): 한국어 요약` + 본문 2~3줄
+**결과**: `/search` 를 `deepseek-v4.1-flash-free` 가 1회차 109초(15개 검사 중 14개 통과), 2회차 22초에 전부 통과. Claude 가 직접 고친 코드 0줄. 비용 0원.
+다만 명세·검수·빌드·화면 검사는 Claude 몫이라 전체 비용 절감은 크지 않다. **인증·결제·권한 코드는 맡기지 말 것.**
 
-### 커밋 전 필수
-```bash
-npx tsc --noEmit
-```
-> 과거 4회 이상 import 누락(`Fragment`, `APIError`, `loadError`)으로 Vercel 빌드 실패함.
-> 로컬 타입체크 없이 푸시하지 말 것.
-
-### 외부 UI 안내 금지 규칙
-- Vercel · Supabase 등 SaaS 대시보드 경로를 **추측으로 안내하지 말 것**
-- 확신 없으면 "모르겠다, 지금 화면 캡처 부탁" 이라고 말하기
-- 2026-07-23, 2026-08-02 두 번 사용자에게 지적받음 (헛짚음 = 시간 낭비 + 신뢰 손상)
-
-### 검증
-- 불리한 조건(엣지 케이스)에서 검증할 것. 통과를 내 수정 효과로 성급히 귀속하지 말 것
-- 파일 하나 보고 전체 계약을 단정하지 말 것 (stale 스키마·fixture 로 같은 실수 3회 있었음)
-
-### 스킬 조합 (`CLAUDE.md` 규칙)
-- 일반 코딩 → `ponytail:ponytail` + 완료 직전 `superpowers:verification-before-completion`
-- 버그 수정 → `ponytail` + `superpowers:systematic-debugging`
-- 아이디어 발산 → `superpowers:brainstorming` 단독
+**절차**
+1. 별도 워크트리: `git worktree add ../jitda-pilot -b pilot/<이름>` + `cmd /c mklink /J node_modules C:\Users\kor\jitda\node_modules` (워크트리엔 `.env` 를 두지 않는다)
+2. 명세 작성: 읽을 파일, 할 일, **수정 금지 파일**, 끝나기 전 `npx tsc --noEmit`
+3. 실행:
+   ```bash
+   opencode run --pure -m opencode/deepseek-v4.1-flash-free --dir . --auto "<명세>"
+   ```
+   - `--pure` 필수: 사용자 설정의 `oh-my-openagent` 플러그인은 하위 에이전트를 **Gemini Pro(사용자 키, 과금)** 로 보낸다
+   - 무료 모델은 **opencode 1.18.0 이상** 필요 (현재 1.19.6)
+   - 후속 수정은 `-c` 로 같은 세션을 이어서, 실패 로그를 그대로 붙여 지시
+4. 검수: 변경 범위 확인 → 빌드(원본 `.env` 를 프로세스 환경에만 올리되 **`NODE_ENV` 는 제외**) → Playwright 검사·스크린샷 → 실패 시 최대 3회 반복
+5. 정리: `git worktree remove` 후 남은 **junction 은 `cmd /c rmdir` 로만** 지운다 (`rm -rf` 는 원본 node_modules 를 지울 수 있음)
 
 ---
 
-## 7. 알아둘 함정
+## 7. 작업 규칙
+
+- 모든 대화·주석·커밋 메시지 **한국어**. 형식 `type(scope): 요약` + 본문 2~3줄
+- **검증 끝나면 즉시 커밋**. `git checkout -- <file>` 로 파일 전체 원복 금지
+- 커밋 전 `npx tsc --noEmit` 필수 (과거 import 누락으로 Vercel 빌드 실패 4회+)
+- 푸시는 사용자 승인 후. 푸시하면 Vercel 프로젝트 4개(`jitda`, `-7o73`, `-1awx`, `-epl2`)가 모두 배포돼 `epl2` 반영까지 수 분 걸릴 수 있다
+- SaaS 대시보드 경로를 추측으로 안내하지 말 것. 모르면 캡처 요청
+- 검증은 불리한 조건에서 (만료·동시성·응답 유실·좁은 화면). 통과를 성급히 수정 효과로 돌리지 말 것
+- 스킬 조합은 `CLAUDE.md` 규칙대로 (일반 코딩 ponytail + 완료 전 verification, 버그는 systematic-debugging 추가)
+
+**검증 도구**
+- `node .omo/auth_e2e.mjs [주소]` — 인증 19항목 (데모 계정, 서버 필요)
+- 운영 빌드로 시험: `npm run build` 후 `NODE_ENV=production node node_modules/next/dist/bin/next start -p 3000`
+- 토큰 만료 재현: `src/lib/auth/tokens.ts` 의 `ACCESS_TOKEN_TTL_SEC` 를 임시로 3초로 빌드 (끝나면 원복 확인)
+
+---
+
+## 8. 알아둘 함정
 
 | 함정 | 내용 |
 |---|---|
-| **Vercel 기본 함수 리전** | 설정 안 하면 `iad1`(미국). DB 가 아시아면 반드시 `vercel.json` 로 매칭 |
-| **Vercel body 한계** | Hobby 4.5MiB. 이미지는 반드시 presigned URL 로 클라 직접 업로드 |
-| **Prisma `$transaction` 기본 timeout** | 5초. 이미지 28장 순차 update 하면 초과 → `{ timeout: 30_000 }` + `Promise.all` |
-| **soft-delete + unique 제약** | `(seriesId, order)` unique 유지하려면 자동 번호가 soft-deleted 도 max 계산에 포함해야 함 |
-| **CSR 페이지 배포 검증** | `'use client'` 페이지는 HTML grep 무효. `/_next/static/chunks/app/*/page-*.js` 청크를 fetch 해서 grep |
-| **dynamic 라우트 존재 확인** | 307(middleware redirect) = 라우트 있음, 404 = 없음 |
-| **API 응답 래핑** | 일부 엔드포인트는 DTO 를 그대로 반환(`{episode: ...}` 아님). 클라에서 unwrap 주의 |
+| **Supabase 일시정지** | 무료 프로젝트는 오래 안 쓰면 정지된다. 증상: health `db: down`, `tenant/user ... not found`, 프로젝트 호스트 DNS 조회 실패. 대시보드에서 복구 후 수 분 대기 |
+| **DB 연결 1개** | `connection_limit=1`. 한 요청에서 쿼리를 `Promise.all` 로 여러 개 돌리면 줄 서고, 몰리면 10초 뒤 P2024 500 |
+| **Vercel 함수 리전** | 기본 `iad1`(미국). DB 가 도쿄라 `vercel.json` 의 `hnd1` 유지 필수 |
+| **Vercel body 한계** | 4.5MiB. 이미지는 반드시 서명 URL 로 브라우저가 직접 업로드 |
+| **Prisma `$transaction`** | 기본 timeout 5초. 이미지 다수 처리 시 `{ timeout: 30_000 }` + `Promise.all` |
+| **soft-delete + unique** | `(seriesId, order)` 유지 위해 자동 회차 번호는 soft-deleted 도 max 에 포함 |
+| **API 응답 래핑** | 엔드포인트마다 다르다. `GET /series/{id}` 는 `{ series, viewer }`, 회차는 DTO 그대로. 클라에서 unwrap 확인 |
+| **상태값 대소문자** | API DTO 는 소문자(`ongoing`), DB·서버 컴포넌트는 대문자(`ONGOING`) |
+| **`.env` 의 `NODE_ENV`** | 셸로 `.env` 를 통째로 올린 채 `next build` 하면 `<Html> should not be imported` 로 실패 |
+| **CSR 페이지 배포 확인** | HTML grep 무효. `/_next/static/chunks/app/*/page-*.js` 청크를 받아 grep |
+| **`/studio` 미들웨어** | refresh 쿠키 **존재 여부**만 본다. 실제 권한은 API 가 검사 |
+| **searchParams** | 값이 `string \| string[]`. 같은 키가 두 번 오면 배열 |
 
 ---
 
-## 8. 새 세션 시작 프롬프트 예시
+## 9. 새 세션 시작 프롬프트 예시
 
 ```
 C:\Users\kor\jitda 프로젝트를 이어서 작업할게.
