@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import SiteHeader from '@/components/site-header';
 import { db } from '@/lib/db';
 import { toSeriesDTO, type SeriesDTO } from '@/lib/mappers';
 import { withCovers } from '@/lib/covers';
@@ -103,6 +104,7 @@ export default async function AuthorProfilePage({
 
   return (
     <div className="app">
+      <SiteHeader />
       <div className="page">
         <div className="page-inner">
           <div className="banner" style={{ '--g1': g1, '--g2': g2 } as React.CSSProperties} />
