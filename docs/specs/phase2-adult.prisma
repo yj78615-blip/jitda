@@ -1,0 +1,88 @@
+// ============================================================
+//  Phase 2 성인 별관 — 스키마 초안 (아직 연결하지 않음)
+// ============================================================
+// 목업: docs/mockups/adult.html
+// 이 파일은 prisma CLI 가 읽지 않는다. prisma/schema.prisma 에 합칠 때:
+//   1) 아래 [기존 모델에 추가] 블록의 필드를 해당 model 안에 붙인다.
+//   2) [새 enum / model] 블록을 그대로 붙인다.
+//   3) npm run db:migrate  → 생성 SQL 은 phase2-adult.sql 과 같아야 한다.
+//   4) 같은 커밋에서 src/lib/schemas/common.ts 의 zSfwOnly 를 인증 여부 검사로 바꾼다.
+//
+// 원칙
+// - 본인인증 업체가 서명한 결과만 믿는다. 브라우저가 보낸 "성인" 값은 무시.
+// - 저장은 결과(성인/미성년)와 시각뿐. 이름·생년월일·CI 는 저장하지 않는다.
+// - 업체 거래번호는 해시만 저장해 같은 인증 결과 재사용(리플레이)을 막는다.
+// - 성인 등급은 작품 단위. 회차·포스트의 isAdult 는 작품을 따라간다.
+
+// ------------------------------------------------------------
+//  [기존 모델에 추가]
+// ------------------------------------------------------------
+//
+// model User {
+//   ...
+//   isAdultVerified   Boolean   @default(false)      // (기존) 별관 접근 판정은 이 값 하나로
+//   adultVerifiedAt   DateTime?                      // 마지막으로 성인 확인된 시각
+//   minorConfirmedAt  DateTime?                      // 미성년 확인 시각. 값이 있으면 별관 영구 차단(만 19세 생일 이후 재인증으로만 해제)
+//
+//   adultVerifications AdultVerification[]
+//   annexSetting       AnnexSetting?
+// }
+//
+// model Series {
+//   ...
+//   isAdult             Boolean            @default(false)   // (기존) 공개 노출 판정은 isAdult && adultReviewStatus == APPROVED
+//   adultReviewStatus   AdultReviewStatus?                   // 성인 아닌 작품은 null
+//   adultReviewedAt     DateTime?
+//   adultReviewerId     String?                              // 운영자 usr_... (이력은 AuditLog)
+//   adultReviewNote     String?            @db.Text          // 반려 사유. 작가에게 보임
+//
+//   @@index([isAdult, adultReviewStatus])
+// }
+
+// ------------------------------------------------------------
+//  [새 enum / model]
+// ------------------------------------------------------------
+
+enum AdultVerificationMethod {
+  PASS   // 휴대폰 본인인증
+  CARD   // 신용카드
+  IPIN   // 아이핀
+}
+
+enum AdultVerificationResult {
+  ADULT
+  MINOR
+  FAILED // 업체 오류·취소. 판정에 쓰지 않음
+}
+
+enum AdultReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// 본인인증 시도 기록. 결과만 남긴다.
+model AdultVerification {
+  id             String                  @id                // avf_...
+  userId         String
+  method         AdultVerificationMethod
+  result         AdultVerificationResult
+  providerTxHash String                  @unique            // 업체 거래번호 SHA-256. 재사용 방지
+  createdAt      DateTime                @default(now())
+
+  user           User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// 별관 개인 설정 (목업 '설정' 화면). 행이 없으면 기본값.
+model AnnexSetting {
+  userId      String   @id
+  menuVisible Boolean  @default(true)    // 끄면 본관에서 별관 링크 숨김
+  pinHash     String?                    // 별관 잠금 4자리. Argon2id. null 이면 잠금 없음
+  pinFailedCount Int   @default(0)       // 5회 실패 시 잠시 잠금 (로그인 잠금과 같은 규칙)
+  pinLockedUntil DateTime?
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
