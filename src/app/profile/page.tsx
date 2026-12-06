@@ -59,7 +59,7 @@ export default async function AuthorProfilePage({
   if (!author) notFound();
 
   const seriesRows = await withCovers(await db.series.findMany({
-    where: { authorId: author.id, deletedAt: null },
+    where: { authorId: author.id, deletedAt: null, isAdult: false },
     orderBy: { updatedAt: 'desc' },
     take: 20,
     include: {

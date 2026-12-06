@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { zPrefixedId, zViewerMode, zTags, zLongText } from './common';
+import { zPrefixedId, zViewerMode, zTags, zLongText, zSfwOnly } from './common';
 
 export const CreateSeriesSchema = z.object({
   title: z.string().trim().min(1, '제목을 입력해주세요.').max(100, '100자를 넘을 수 없습니다.'),
@@ -8,7 +8,7 @@ export const CreateSeriesSchema = z.object({
   viewer_mode_default: zViewerMode.default('scroll'),
   genres: z.array(z.string().min(1).max(20)).min(1, '장르를 하나 이상 선택하세요.').max(3, '장르는 최대 3개까지 가능합니다.'),
   tags: zTags.default([]),
-  is_adult: z.boolean().default(false),
+  is_adult: zSfwOnly.default(false),
 });
 export type CreateSeriesBody = z.infer<typeof CreateSeriesSchema>;
 
@@ -20,7 +20,7 @@ export const UpdateSeriesSchema = z.object({
   status: z.enum(['ongoing', 'completed', 'hiatus']).optional(),
   genres: z.array(z.string().min(1).max(20)).max(3).optional(),
   tags: zTags.optional(),
-  is_adult: z.boolean().optional(),
+  is_adult: zSfwOnly.optional(),
 }).refine((v) => Object.keys(v).length > 0, { message: '수정할 필드를 하나 이상 지정하세요.' });
 export type UpdateSeriesBody = z.infer<typeof UpdateSeriesSchema>;
 

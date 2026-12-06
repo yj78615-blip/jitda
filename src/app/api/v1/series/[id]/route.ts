@@ -23,7 +23,7 @@ async function loadSeries(id: string) {
       _count: { select: { episodes: { where: { deletedAt: null } } } },
     },
   });
-  if (!s || s.deletedAt) throw notFound();
+  if (!s || s.deletedAt || s.isAdult) throw notFound();
   const subOnly = await db.episode.count({
     where: { seriesId: s.id, isSubscriberOnly: true, deletedAt: null },
   });

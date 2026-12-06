@@ -24,8 +24,8 @@ export const GET = withErrors(async (req: NextRequest, ctx: { params: Promise<{ 
   const { id: seriesId } = await ctx.params;
   if (!zPrefixedId('srs').safeParse(seriesId).success) throw badRequest('ID 형식이 올바르지 않습니다.');
 
-  const series = await db.series.findUnique({ where: { id: seriesId }, select: { id: true, deletedAt: true } });
-  if (!series || series.deletedAt) throw notFound();
+  const series = await db.series.findUnique({ where: { id: seriesId }, select: { id: true, deletedAt: true, isAdult: true } });
+  if (!series || series.deletedAt || series.isAdult) throw notFound();
 
   const q = EpisodeListQuerySchema.safeParse(Object.fromEntries(new URL(req.url).searchParams));
   if (!q.success) throw validationFailed({ fields: zodErrorToFields(q.error) });
@@ -35,6 +35,7 @@ export const GET = withErrors(async (req: NextRequest, ctx: { params: Promise<{ 
   const where: Prisma.EpisodeWhereInput = {
     seriesId,
     deletedAt: null,
+    isAdult: false,
     publishedAt: { not: null, lte: now }, // 미공개 회차는 목록에서 제외 (소유자 dashboard 는 별도)
   };
 

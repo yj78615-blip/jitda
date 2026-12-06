@@ -16,7 +16,7 @@ async function loadEpisode(id: string) {
   const e = await db.episode.findUnique({
     where: { id },
     include: {
-      series: { select: { id: true, authorId: true, deletedAt: true } },
+      series: { select: { id: true, authorId: true, deletedAt: true, isAdult: true } },
     },
   });
   if (!e || e.deletedAt || e.series.deletedAt) throw notFound();
@@ -51,6 +51,7 @@ export const GET = withErrors(async (req: NextRequest, ctx: { params: Promise<{ 
   if (!zPrefixedId('epi').safeParse(id).success) throw badRequest('ID 형식이 올바르지 않습니다.');
 
   const e = await loadEpisode(id);
+  if (e.isAdult || e.series.isAdult) throw notFound(); // Phase 1 SFW: 읽기에서도 성인 숨김
   const viewer = await getSessionFromRequest(req);
   await assertCanReadEpisode(e, e.series.authorId, viewer?.sub ?? null);
 

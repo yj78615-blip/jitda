@@ -52,6 +52,9 @@ export const zViewerMode = z.enum(['scroll', 'page']);
 export const zImageIds = z.array(zPrefixedId('img')).max(50, '이미지는 최대 50장까지 가능합니다.');
 
 // 마크다운 텍스트 (렌더 전 sanitize)
+// Phase 1 은 전체이용가만(AGENTS.md 금지 9). 성인 표시는 API 에서도 받지 않는다.
+export const zSfwOnly = z.literal(false, { errorMap: () => ({ message: '성인 콘텐츠는 아직 올릴 수 없습니다.' }) });
+
 export const zLongText = (max = 2000) =>
   z.string().max(max).refine((v) => !/[\p{Cc}\p{Cf}]/u.test(v.replace(/[\r\n\t]/g, '')),
     '허용되지 않은 제어 문자가 포함되어 있습니다.');

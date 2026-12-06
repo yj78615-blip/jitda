@@ -13,12 +13,12 @@ export default async function SeriesDetailPage({
   const { id } = await params;
 
   const series = await db.series.findUnique({
-    where: { id, deletedAt: null },
+    where: { id, deletedAt: null, isAdult: false },
     include: {
       author: { select: { handle: true, displayName: true } },
       tags: { include: { tag: { select: { slug: true, nameKo: true, isGenre: true } } } },
       episodes: {
-        where: { deletedAt: null, publishedAt: { not: null, lte: new Date() } },
+        where: { deletedAt: null, isAdult: false, publishedAt: { not: null, lte: new Date() } },
         orderBy: { order: 'desc' },
         select: { id: true, title: true, order: true, publishedAt: true, viewsCount: true, likesCount: true },
       },
