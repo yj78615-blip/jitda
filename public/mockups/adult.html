@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IF 19 별관 — Phase 2 목업</title>
+<style>
+  :root {
+    --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+    --paper: #f4f3f0; --surface: #ffffff; --ink: #17141a; --ink-2: #3f3946; --muted: #7a7480; --line: #e6e2dd;
+    --accent: #ee2c56; --accent-hover: #d61e46; --gold: #c78e28;
+    --adult: #7a1fd6; --adult-soft: color-mix(in oklab, var(--adult) 12%, transparent);
+    --shadow-md: 0 2px 6px rgba(30,20,40,.06), 0 12px 32px rgba(30,20,40,.06);
+    --radius: 8px; --radius-lg: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #0d0c10; --surface: #17151b; --ink: #f0edf1; --ink-2: #b8b2be; --muted: #8b8492; --line: #24222a;
+      --accent: #ff5573; --accent-hover: #ff7a92; --gold: #e8b13a; --adult: #b37bff;
+      --shadow-md: 0 2px 6px rgba(0,0,0,.35), 0 12px 32px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #0d0c10; --surface: #17151b; --ink: #f0edf1; --ink-2: #b8b2be; --muted: #8b8492; --line: #24222a;
+    --accent: #ff5573; --accent-hover: #ff7a92; --gold: #e8b13a; --adult: #b37bff;
+    --shadow-md: 0 2px 6px rgba(0,0,0,.35), 0 12px 32px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  a { color: inherit; text-decoration: none; }
+  h1, h2, h3 { margin: 0; text-wrap: balance; }
+  .container { width: min(100% - 32px, 1240px); margin: 0 auto; }
+
+  /* 목업 조작 막대 (실서비스에는 없음) */
+  .demo-bar { background: var(--ink); color: var(--paper); font-size: 13px; }
+  .demo-bar .container { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 0; }
+  .demo-bar b { font-weight: 700; opacity: .7; }
+  .seg { display: inline-flex; gap: 2px; background: color-mix(in oklab, var(--paper) 14%, transparent); border-radius: 999px; padding: 2px; flex-wrap: wrap; }
+  .seg button { padding: 4px 10px; border-radius: 999px; font-size: 12.5px; }
+  .seg button[aria-pressed="true"] { background: var(--paper); color: var(--ink); font-weight: 700; }
+
+  /* 별관 헤더 */
+  .site-header { background: color-mix(in oklab, var(--paper) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
+  .site-header .container { display: flex; align-items: center; gap: 16px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .brand-mark { font-size: 24px; font-weight: 900; letter-spacing: -.03em; }
+  .badge19 { display: inline-grid; place-items: center; min-width: 28px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--adult); color: #fff; font-size: 12px; font-weight: 800; }
+  .annex-label { font-size: 13px; font-weight: 700; color: var(--adult); }
+  .searchbox { flex: 1; max-width: 480px; }
+  .searchbox input { width: 100%; height: 40px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); padding: 0 16px; font: inherit; color: inherit; }
+  .back-main { margin-left: auto; font-size: 13px; font-weight: 600; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); white-space: nowrap; }
+
+  .main { padding: 28px 0 64px; }
+  .screen[hidden] { display: none; }
+  .note { margin: 0 0 20px; padding: 12px 14px; border-left: 3px solid var(--adult); background: var(--adult-soft); border-radius: 0 var(--radius) var(--radius) 0; font-size: 13.5px; color: var(--ink-2); }
+  .note b { color: var(--ink); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 700; }
+  .btn-primary { background: var(--adult); color: #fff; }
+  .btn-primary:hover { filter: brightness(1.08); }
+  .btn-ghost { border: 1px solid var(--line); background: var(--surface); }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+  /* 1. 입구 */
+  .gate { max-width: 520px; margin: 24px auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 36px 28px; text-align: center; box-shadow: var(--shadow-md); }
+  .gate .big19 { width: 72px; height: 72px; margin: 0 auto 16px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; font-weight: 900; color: #fff; background: var(--adult); }
+  .gate h1 { font-size: 22px; margin-bottom: 8px; }
+  .gate p { color: var(--ink-2); margin: 0 0 20px; }
+  .gate .actions { display: flex; flex-direction: column; gap: 10px; }
+  .gate small { display: block; margin-top: 16px; color: var(--muted); font-size: 12.5px; }
+
+  /* 2. 본인인증 */
+  .verify { max-width: 520px; margin: 24px auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 28px; }
+  .steps { display: flex; gap: 8px; margin-bottom: 20px; }
+  .steps span { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+  .steps span.on { background: var(--adult); }
+  .verify h2 { font-size: 19px; margin-bottom: 6px; }
+  .verify .sub { color: var(--ink-2); font-size: 14px; margin: 0 0 18px; }
+  .methods { display: grid; gap: 10px; margin-bottom: 18px; }
+  .method { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); text-align: left; width: 100%; }
+  .method[aria-pressed="true"] { border-color: var(--adult); background: var(--adult-soft); }
+  .method .ico { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--paper); font-weight: 800; font-size: 13px; }
+  .method .t { font-weight: 700; }
+  .method .d { font-size: 12.5px; color: var(--muted); }
+  .check { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: var(--ink-2); margin-bottom: 18px; }
+  .verify .done { text-align: center; padding: 12px 0; }
+  .verify .done .ok { font-size: 40px; }
+
+  /* 3. 별관 홈 */
+  .annex-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+  .annex-hero h1 { font-size: 24px; }
+  .annex-hero .meta { font-size: 13px; color: var(--muted); }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 18px; }
+  .chip { padding: 7px 14px; border-radius: 999px; font-size: 13.5px; color: var(--ink-2); white-space: nowrap; border: 1px solid var(--line); background: var(--surface); }
+  .chip.active { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 18px; }
+  .card { display: block; }
+  .thumb { position: relative; aspect-ratio: 3/4; border-radius: var(--radius); background: linear-gradient(150deg, var(--g1), var(--g2)); overflow: hidden; }
+  .thumb .badge19 { position: absolute; top: 8px; left: 8px; }
+  .thumb .t { position: absolute; left: 10px; right: 10px; bottom: 10px; color: #fff; font-weight: 800; font-size: 17px; text-shadow: 0 1px 6px rgba(0,0,0,.4); }
+  .card .title { margin-top: 8px; font-weight: 700; font-size: 14.5px; }
+  .card .author { font-size: 12.5px; color: var(--muted); }
+
+  /* 4. 회차 잠금 */
+  .episode { max-width: 720px; margin: 0 auto; }
+  .ep-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .ep-head h2 { font-size: 18px; }
+  .panel { position: relative; border-radius: var(--radius-lg); overflow: hidden; }
+  .panel .img { aspect-ratio: 3/4; background: linear-gradient(160deg, #5b2a86, #1d0f33); }
+  .panel.locked .img { filter: blur(22px) saturate(.6); transform: scale(1.1); }
+  .lock { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: #fff; }
+  .lock .box { background: rgba(10,8,14,.72); border-radius: var(--radius-lg); padding: 24px; max-width: 360px; }
+  .lock h3 { font-size: 18px; margin: 8px 0 6px; }
+  .lock p { margin: 0 0 16px; font-size: 14px; opacity: .85; }
+
+  /* 5. 스튜디오 */
+  .studio { max-width: 640px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 24px; }
+  .studio h2 { font-size: 19px; margin-bottom: 16px; }
+  .field { margin-bottom: 16px; }
+  .field label.l { display: block; font-weight: 700; font-size: 13.5px; margin-bottom: 6px; }
+  .field input[type=text] { width: 100%; height: 42px; border: 1px solid var(--line); border-radius: var(--radius); padding: 0 12px; background: var(--paper); font: inherit; color: inherit; }
+  .rating { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .rating button { padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); text-align: left; }
+  .rating button[aria-pressed="true"] { border-color: var(--adult); background: var(--adult-soft); }
+  .rating button[disabled] { opacity: .45; cursor: not-allowed; }
+  .rating .t { font-weight: 700; display: flex; gap: 6px; align-items: center; }
+  .rating .d { font-size: 12.5px; color: var(--muted); }
+  .warn { font-size: 13px; color: var(--ink-2); background: var(--paper); border-radius: var(--radius); padding: 10px 12px; margin-top: 10px; }
+
+  /* 6. 설정 */
+  .settings { max-width: 640px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row .t { font-weight: 700; }
+  .row .d { font-size: 13px; color: var(--muted); }
+  .switch { width: 46px; height: 26px; border-radius: 999px; background: var(--line); position: relative; flex-shrink: 0; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .switch[aria-checked="true"] { background: var(--adult); }
+  .switch[aria-checked="true"]::after { transform: translateX(20px); }
+
+  @media (max-width: 640px) {
+    .searchbox { display: none; }
+    .rating { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="demo-bar" role="region" aria-label="목업 조작">
+  <div class="container">
+    <span><b>목업 · Phase 2</b></span>
+    <span>사용자:
+      <span class="seg" data-group="user">
+        <button data-v="guest">비로그인</button>
+        <button data-v="unverified">로그인·미인증</button>
+        <button data-v="verified">성인 인증됨</button>
+        <button data-v="minor">미성년</button>
+      </span>
+    </span>
+    <span>화면:
+      <span class="seg" data-group="screen">
+        <button data-v="gate">입구</button>
+        <button data-v="verify">본인인증</button>
+        <button data-v="home">별관 홈</button>
+        <button data-v="episode">회차</button>
+        <button data-v="studio">스튜디오</button>
+        <button data-v="settings">설정</button>
+      </span>
+    </span>
+  </div>
+</div>
+
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="#" data-go="home"><span class="brand-mark">IF</span><span class="badge19">19</span><span class="annex-label">별관</span></a>
+    <form class="searchbox" role="search" onsubmit="return false"><input type="search" placeholder="별관 작품 검색" aria-label="별관 검색"></form>
+    <a class="back-main" href="./main.html">← 전체이용가 IF로</a>
+  </div>
+</header>
+
+<main class="main">
+  <div class="container">
+
+    <!-- 1. 입구 -->
+    <section class="screen" data-screen="gate">
+      <p class="note"><b>설계 의도:</b> 본관(IF)에는 성인 작품이 섞이지 않는다. 별관은 주소(<code>/19</code>)와 헤더 색이 달라 어디에 있는지 늘 보인다. 본관에서 들어오는 길은 메뉴 한 곳뿐이다.</p>
+      <div class="gate">
+        <div class="big19">19</div>
+        <h1 id="gate-title"></h1>
+        <p id="gate-desc"></p>
+        <div class="actions" id="gate-actions"></div>
+        <small>청소년보호법에 따라 만 19세 미만은 이용할 수 없습니다. 인증 결과(성인 여부)만 저장하고 생년월일·이름은 저장하지 않습니다.</small>
+      </div>
+    </section>
+
+    <!-- 2. 본인인증 -->
+    <section class="screen" data-screen="verify">
+      <p class="note"><b>설계 의도:</b> 인증은 외부 본인인증 업체 창에서 끝나고, IF 서버는 업체가 서명한 결과만 검증해 <code>isAdultVerified</code>를 켠다. 브라우저가 보낸 "성인입니다" 값은 믿지 않는다.</p>
+      <div class="verify" id="verify-box"></div>
+    </section>
+
+    <!-- 3. 별관 홈 -->
+    <section class="screen" data-screen="home">
+      <p class="note"><b>설계 의도:</b> 본관 메인과 같은 구조지만 별관 작품만 나온다. 썸네일도 수위 기준을 따로 둔다(노출 표지 금지). 인증 안 된 사용자는 이 화면 대신 입구로 보낸다(서버에서 판단).</p>
+      <div class="annex-hero">
+        <h1>별관 인기 작품</h1>
+        <span class="meta">성인 인증 사용자에게만 보입니다</span>
+      </div>
+      <nav class="chips" aria-label="장르">
+        <button class="chip active">전체</button><button class="chip">로맨스</button><button class="chip">BL</button><button class="chip">GL</button><button class="chip">스릴러</button><button class="chip">드라마</button>
+      </nav>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <!-- 4. 회차 -->
+    <section class="screen" data-screen="episode">
+      <p class="note"><b>설계 의도:</b> 성인 회차 주소를 직접 열어도 서버가 인증 여부를 보고 이미지 주소 자체를 내려주지 않는다. 아래 흐림은 화면 표현일 뿐, 보호는 서버에서 한다.</p>
+      <div class="episode">
+        <div class="ep-head"><span class="badge19">19</span><h2>밤의 계약 · 12화</h2></div>
+        <div class="panel" id="panel">
+          <div class="img" role="img" aria-label="회차 이미지 자리"></div>
+          <div class="lock" id="lock"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 스튜디오 -->
+    <section class="screen" data-screen="studio">
+      <p class="note"><b>설계 의도:</b> 성인 표시는 Phase 2에서만 생긴다. 성인 인증을 마친 작가만 고를 수 있고, 작품 단위로 정한다(회차마다 바꾸지 않음). 바꾸면 운영 검토 후 반영된다.</p>
+      <div class="studio">
+        <h2>새 작품 만들기</h2>
+        <div class="field"><label class="l" for="st-title">제목</label><input id="st-title" type="text" value="밤의 계약"></div>
+        <div class="field">
+          <span class="l" style="display:block;font-weight:700;font-size:13.5px;margin-bottom:6px">이용 등급</span>
+          <div class="rating" role="group" aria-label="이용 등급">
+            <button data-rating="all" aria-pressed="true"><span class="t">전체이용가</span><span class="d">본관(IF)에 노출</span></button>
+            <button data-rating="19" aria-pressed="false"><span class="t"><span class="badge19">19</span>성인</span><span class="d">별관에만 노출 · 운영 검토 후 공개</span></button>
+          </div>
+          <div class="warn" id="rating-warn"></div>
+        </div>
+        <button class="btn btn-primary" style="background:var(--accent)">작품 만들기</button>
+      </div>
+    </section>
+
+    <!-- 6. 설정 -->
+    <section class="screen" data-screen="settings">
+      <p class="note"><b>설계 의도:</b> 인증을 마쳐도 별관 입구를 숨길 수 있다(같이 쓰는 기기 등). 끄면 본관 메뉴에서 별관 링크가 사라진다.</p>
+      <div class="settings">
+        <div class="row"><div><div class="t">성인 인증</div><div class="d" id="set-status"></div></div><button class="btn btn-ghost" data-go="verify" style="height:36px">인증하기</button></div>
+        <div class="row"><div><div class="t">별관 메뉴 보이기</div><div class="d">끄면 본관에서 별관으로 가는 링크를 숨깁니다</div></div><button class="switch" role="switch" aria-checked="true" aria-label="별관 메뉴 보이기"></button></div>
+        <div class="row"><div><div class="t">별관 비밀번호 잠금</div><div class="d">별관에 들어갈 때마다 4자리 잠금 번호를 묻습니다</div></div><button class="switch" role="switch" aria-checked="false" aria-label="별관 비밀번호 잠금"></button></div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<script>
+  const SERIES = [
+    ['밤의 계약', '서하린', '#5b2a86', '#1d0f33'], ['붉은 서약', '모래', '#a3243b', '#3a0b18'],
+    ['비서의 이중생활', '한겨울', '#2b4e7a', '#0f1c33'], ['열대야', '여름감기', '#c9541c', '#4a1606'],
+    ['폐허의 왕', '무명씨', '#3d3a4a', '#121018'], ['달 아래 둘', '라온', '#6b3fa0', '#24123d'],
+    ['금지된 정원', '초록', '#2b6b4e', '#0b2418'], ['새벽 세 시', '심야', '#36457a', '#0c1230'],
+  ];
+  const state = { user: 'unverified', screen: 'gate', rating: 'all', verifyStep: 0, method: 'pass' };
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, attrs = {}, text = '') => { const n = document.createElement(tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (text) n.textContent = text; return n; };
+
+  function btn(label, cls, onClick, disabled) {
+    const b = el('button', { class: 'btn ' + cls }, label);
+    if (disabled) b.disabled = true; else b.addEventListener('click', onClick);
+    return b;
+  }
+  const go = (screen) => { state.screen = screen; render(); };
+
+  function renderGate() {
+    const t = $('#gate-title'), d = $('#gate-desc'), a = $('#gate-actions'); a.replaceChildren();
+    const u = state.user;
+    if (u === 'guest') { t.textContent = '로그인이 필요합니다'; d.textContent = '별관은 로그인 후 성인 인증을 마친 분만 들어갈 수 있습니다.'; a.append(btn('로그인', 'btn-primary', () => {}), btn('전체이용가 IF로 돌아가기', 'btn-ghost', () => location.href = './main.html')); }
+    else if (u === 'unverified') { t.textContent = '성인 인증이 필요합니다'; d.textContent = '한 번만 인증하면 이 계정으로 계속 이용할 수 있습니다.'; a.append(btn('본인인증 하기', 'btn-primary', () => { state.verifyStep = 0; go('verify'); }), btn('돌아가기', 'btn-ghost', () => location.href = './main.html')); }
+    else if (u === 'minor') { t.textContent = '이용할 수 없습니다'; d.textContent = '인증 결과 만 19세 미만으로 확인되었습니다. 별관 작품은 볼 수 없어요.'; a.append(btn('전체이용가 IF로 돌아가기', 'btn-ghost', () => location.href = './main.html')); }
+    else { t.textContent = '인증이 확인되었습니다'; d.textContent = '별관으로 들어갑니다.'; a.append(btn('별관 들어가기', 'btn-primary', () => go('home'))); }
+  }
+
+  function renderVerify() {
+    const box = $('#verify-box'); box.replaceChildren();
+    const steps = el('div', { class: 'steps' }); for (let i = 0; i < 3; i++) steps.append(el('span', { class: i <= state.verifyStep ? 'on' : '' })); box.append(steps);
+    if (state.user === 'guest') { box.append(el('h2', {}, '먼저 로그인하세요'), el('p', { class: 'sub' }, '성인 인증은 계정에 연결됩니다.')); return; }
+    if (state.user === 'verified' && state.verifyStep !== 2) { const d = el('div', { class: 'done' }); d.append(el('div', { class: 'ok', 'aria-hidden': 'true' }, '✓'), el('h2', {}, '이미 인증된 계정입니다')); box.append(d, btn('별관 들어가기', 'btn-primary', () => go('home'))); return; }
+    if (state.verifyStep === 0) {
+      box.append(el('h2', {}, '인증 방법 선택'), el('p', { class: 'sub' }, '외부 본인인증 창이 열립니다. IF는 결과(성인 여부)만 받습니다.'));
+      const m = el('div', { class: 'methods', role: 'group', 'aria-label': '인증 방법' });
+      [['pass', 'PASS', '휴대폰 본인인증', '통신 3사 · 알뜰폰'], ['card', '카드', '신용카드 인증', '본인 명의 신용카드'], ['ipin', 'i-PIN', '아이핀', '공공 아이핀']].forEach(([v, ico, t, d]) => {
+        const b = el('button', { class: 'method', 'aria-pressed': String(state.method === v) });
+        const i = el('span', { class: 'ico' }, ico); const w = el('span'); w.append(el('div', { class: 't' }, t), el('div', { class: 'd' }, d)); b.append(i, w);
+        b.addEventListener('click', () => { state.method = v; render(); }); m.append(b);
+      });
+      const c = el('label', { class: 'check' }); const cb = el('input', { type: 'checkbox', id: 'agree' }); c.append(cb, el('span', {}, '[필수] 본인확인 결과(성인 여부) 수집·이용에 동의합니다'));
+      const next = btn('인증 창 열기', 'btn-primary', () => { state.verifyStep = 1; render(); }, true); next.style.width = '100%';
+      cb.addEventListener('change', () => { next.disabled = !cb.checked; if (cb.checked && !next.onclick) next.onclick = () => { state.verifyStep = 1; render(); }; });
+      box.append(m, c, next);
+    } else if (state.verifyStep === 1) {
+      box.append(el('h2', {}, '본인인증 진행 중'), el('p', { class: 'sub' }, '외부 인증 창에서 인증을 마쳐 주세요. (목업: 아래 버튼으로 결과를 흉내냅니다)'));
+      const r = el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' });
+      r.append(btn('성인으로 확인됨', 'btn-primary', () => { state.user = 'verified'; state.verifyStep = 2; render(); }), btn('미성년으로 확인됨', 'btn-ghost', () => { state.user = 'minor'; go('gate'); }));
+      box.append(r);
+    } else {
+      const d = el('div', { class: 'done' }); d.append(el('div', { class: 'ok', 'aria-hidden': 'true' }, '✓'), el('h2', {}, '성인 인증 완료'), el('p', { class: 'sub' }, '이제 별관을 이용할 수 있습니다.'));
+      box.append(d, btn('별관 들어가기', 'btn-primary', () => go('home')));
+    }
+  }
+
+  function renderHome() {
+    const g = $('#grid'); g.replaceChildren();
+    SERIES.forEach(([t, a, g1, g2]) => {
+      const c = el('a', { class: 'card', href: '#' }); c.addEventListener('click', (e) => { e.preventDefault(); go('episode'); });
+      const th = el('div', { class: 'thumb', style: `--g1:${g1};--g2:${g2}` }); th.append(el('span', { class: 'badge19' }, '19'), el('span', { class: 't' }, t));
+      c.append(th, el('div', { class: 'title' }, t), el('div', { class: 'author' }, a)); g.append(c);
+    });
+  }
+
+  function renderEpisode() {
+    const ok = state.user === 'verified';
+    $('#panel').classList.toggle('locked', !ok);
+    const lock = $('#lock'); lock.replaceChildren();
+    if (ok) return;
+    const box = el('div', { class: 'box' });
+    box.append(el('span', { class: 'badge19' }, '19'), el('h3', {}, state.user === 'minor' ? '이용할 수 없는 회차입니다' : '성인 인증 후 볼 수 있어요'),
+      el('p', {}, state.user === 'guest' ? '로그인하고 성인 인증을 마치면 볼 수 있습니다.' : state.user === 'minor' ? '만 19세 미만은 이용할 수 없습니다.' : '한 번 인증하면 계속 볼 수 있습니다.'));
+    if (state.user !== 'minor') box.append(btn(state.user === 'guest' ? '로그인' : '본인인증 하기', 'btn-primary', () => { state.verifyStep = 0; go(state.user === 'guest' ? 'gate' : 'verify'); }));
+    lock.append(box);
+  }
+
+  function renderStudio() {
+    const canAdult = state.user === 'verified';
+    document.querySelectorAll('[data-rating]').forEach((b) => {
+      const v = b.dataset.rating; b.setAttribute('aria-pressed', String(state.rating === v));
+      b.disabled = v === '19' && !canAdult;
+      b.onclick = () => { state.rating = v; render(); };
+    });
+    if (!canAdult && state.rating === '19') state.rating = 'all';
+    $('#rating-warn').textContent = !canAdult ? '성인 등급은 성인 인증을 마친 작가만 고를 수 있습니다.'
+      : state.rating === '19' ? '성인 작품은 운영 검토(최대 1영업일) 후 별관에 공개됩니다. 표지는 노출 없는 이미지만 쓸 수 있습니다.'
+      : '본관(IF)에 공개됩니다. 성인 묘사가 있으면 신고 후 비공개될 수 있습니다.';
+  }
+
+  function renderSettings() {
+    $('#set-status').textContent = { guest: '로그인 필요', unverified: '인증 전', verified: '인증 완료 · 성인 여부만 저장됨', minor: '만 19세 미만으로 확인됨' }[state.user];
+  }
+
+  function render() {
+    document.querySelectorAll('.seg').forEach((s) => s.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(state[s.dataset.group] === b.dataset.v))));
+    // 서버 판단을 흉내: 인증 안 된 사용자가 별관 홈을 열면 입구로
+    const shown = state.screen === 'home' && state.user !== 'verified' ? 'gate' : state.screen;
+    document.querySelectorAll('.screen').forEach((s) => s.hidden = s.dataset.screen !== shown);
+    renderGate(); renderVerify(); renderHome(); renderEpisode(); renderStudio(); renderSettings();
+  }
+
+  document.querySelectorAll('.seg').forEach((s) => s.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    state[s.dataset.group] = b.dataset.v; if (s.dataset.group === 'user') state.verifyStep = 0; render();
+  }));
+  document.querySelectorAll('[data-go]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); go(a.dataset.go); }));
+  document.querySelectorAll('.switch').forEach((s) => s.addEventListener('click', () => s.setAttribute('aria-checked', String(s.getAttribute('aria-checked') !== 'true'))));
+  render();
+</script>
+</body>
+</html>

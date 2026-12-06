@@ -5,7 +5,7 @@
 ## 구성
 
 - **`index.html`** — 프로젝트 포탈. 모든 목업 · 문서 링크의 진입점.
-- **`mockups/`** — 5개 화면 목업 (완전한 HTML · Mock fetch adapter 로 즉시 인터랙션)
+- **`mockups/`** — 6개 화면 목업 (adult.html 은 Phase 2 성인 별관, 미구현) (완전한 HTML · Mock fetch adapter 로 즉시 인터랙션)
   - `main.html`   — 메인 페이지 (인기 랭킹 · 최신작)
   - `author.html` — 작가 페이지 (팔로우 · 구독 · 팁 모달)
   - `viewer.html` — 회차 뷰어 (스크롤/페이지 · 잠금)
