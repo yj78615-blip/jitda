@@ -5,8 +5,8 @@ import { AuthProvider } from '@/lib/auth-context';
 import UserNav from '@/components/user-nav';
 
 export const metadata: Metadata = {
-  title: 'IF — 웹툰 오픈 플랫폼',
-  description: '누구나 그리고, 누구나 만나는 웹툰 오픈 플랫폼',
+  title: 'IF — 만약에서 시작되는 창작',
+  description: '웹툰·일러스트·소설을 올리고, 마음에 드는 작가에게 바로 의뢰하세요.',
 };
 
 export default function RootLayout({

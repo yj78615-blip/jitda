@@ -2,7 +2,7 @@
   "name": "jitda",
   "version": "0.1.0",
   "private": true,
-  "description": "짓다 (JITDA) — 웹툰 오픈 플랫폼",
+  "description": "IF (짓다) — 만약에서 시작되는 창작",
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "prisma generate && next build",
