@@ -54,6 +54,22 @@ export async function recordLoginAttempt(ctx: LoginAttemptContext, success: bool
   });
 }
 
+// 범용 횟수 제한: key 로 windowMin 분 안에 max 회를 넘으면 429, 아니면 이번 요청을 기록한다.
+// ponytail: 확인과 기록 사이에 동시 요청이 끼면 한두 번 더 통과할 수 있다. 정확히 막아야 하면 advisory lock.
+export async function hitRateLimit(key: string, max: number, windowMin: number, message: string): Promise<void> {
+  const since = new Date(Date.now() - windowMin * 60_000);
+  const n = await db.rateLimitHit.count({ where: { key, createdAt: { gte: since } } });
+  if (n >= max) throw rateLimited(message, windowMin * 60);
+  await db.rateLimitHit.create({ data: { key } });
+}
+
+// 가입: 같은 IP 에서 1시간에 10번까지 시도. 중복 이메일 확인으로 가입 여부를 캐내는 것과 계정 대량 생성을 막는다.
+export const SIGNUP_LIMIT = { max: 10, windowMin: 60 } as const;
+export async function checkSignupLimit(ip: string): Promise<void> {
+  if (ip === '0.0.0.0') return; // IP 를 모르면 모두가 한 칸을 공유하므로 끈다
+  await hitRateLimit(`signup:ip:${ip}`, SIGNUP_LIMIT.max, SIGNUP_LIMIT.windowMin, '가입 시도가 너무 많습니다. 1시간 후 다시 시도해주세요.');
+}
+
 // 요청 IP 추출. 프록시 뒤에서는 X-Forwarded-For 첫 번째 (신뢰할 수 있는 프록시 전제).
 export function getClientIp(headers: Headers): string {
   const xff = headers.get('x-forwarded-for');

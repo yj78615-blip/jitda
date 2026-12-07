@@ -5,6 +5,7 @@ import { withErrors, badRequest, conflict, jsonCreated, validationFailed } from 
 import { SignupSchema } from '@/lib/schemas/auth';
 import { zodErrorToFields } from '@/lib/schemas/common';
 import { hashPassword, checkPasswordStrength } from '@/lib/auth/password';
+import { checkSignupLimit, getClientIp } from '@/lib/auth/ratelimit';
 
 export const runtime = 'nodejs'; // Argon2 는 Node runtime 필요
 
@@ -22,6 +23,9 @@ export const POST = withErrors(async (req: NextRequest) => {
 
   const strength = checkPasswordStrength(password, { email, handle, displayName: display_name });
   if (!strength.ok) throw validationFailed({ fields: { password: strength.reason ?? '더 강한 비밀번호가 필요합니다.' } });
+
+  // 중복 검사 전에 센다: 중복 응답(409)으로 가입 여부를 캐내는 것까지 막기 위해
+  await checkSignupLimit(getClientIp(req.headers));
 
   // 중복 검사 (하나의 쿼리로 묶어 race 축소)
   const existing = await db.user.findFirst({

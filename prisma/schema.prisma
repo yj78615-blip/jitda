@@ -224,6 +224,16 @@ model RefreshToken {
   @@index([expiresAt])
 }
 
+// 범용 요청 횟수 제한 기록. key 예: "signup:ip:1.2.3.4". 창 안의 행 수로 판단.
+// ponytail: 오래된 행 정리 없음. 쌓이면 createdAt 기준 삭제 배치 추가.
+model RateLimitHit {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}
+
 model LoginAttempt {
   id          String   @id @default(cuid())
   userId      String?                                          // 실패 시 null 가능
