@@ -94,8 +94,8 @@ npx tsc --noEmit  # 커밋 전 필수
 
 ## 5. 남은 할 일 (우선순위 순)
 
-- [ ] **[보안·최우선] RLS 마이그레이션 적용** — `prisma/migrations/20261206000000_enable_rls_all` 은 파일만 있고 운영 DB 미적용. 현재 anon·authenticated 가 28개 테이블 전부 읽기·쓰기·삭제 가능(RLS 꺼짐, 정책 0). `npm run db:migrate:deploy` 후 auth E2E·홈·검색·업로드 확인.
-  주의: `prisma migrate dev` 를 돌리면 이 마이그레이션이 같이 적용된다.
+- [x] **RLS 적용 완료 (2026-12-07)** — `20261206000000_enable_rls_all` 운영 DB 적용. 28개 테이블 RLS 켜짐, anon·authenticated 테이블 권한 0, anon 역할 실조회 거절 확인. 라이브 페이지·auth E2E·검색·업로드(서명 URL→PUT→공개 URL) 정상.
+  새 테이블을 만들면 마이그레이션에 `ENABLE ROW LEVEL SECURITY` 를 꼭 넣을 것 (기본 권한은 회수돼 있지만 RLS 는 테이블마다 켜야 함).
 - [ ] Phase 2 성인 별관: 목업 `docs/mockups/adult.html`, 스키마 초안 `docs/specs/phase2-adult.prisma`·`.sql` (미연결)
 - [ ] 위 3번의 라이브 확인 3가지
 - [ ] 커버 제거 (PATCH 가 `cover_image_id: null` 을 지원하지 않음)
