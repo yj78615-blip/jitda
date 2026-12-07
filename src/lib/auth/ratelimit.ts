@@ -1,11 +1,20 @@
 import { db } from '@/lib/db';
 import { rateLimited } from '@/lib/api-error';
 
-// 보안 명세 §3.6 & §9.
-// 로그인 실패 카운트: 같은 (이메일, IP) 쌍으로 15분 내 5회 실패 시 15분 잠금.
+// 보안 명세 §3.6 & §9. 15분 창 안의 로그인 실패 수로 15분 잠금. 셋 중 하나라도 넘으면 잠근다.
+// - 같은 (이메일, IP): 5회  — 기본
+// - 같은 이메일, IP 무관: 10회 — IP 를 바꿔 가며 한 계정을 노리는 공격
+// - 같은 IP, 이메일 무관: 30회 — 한 곳에서 여러 계정을 훑는 공격 (credential stuffing)
+// 없는 이메일도 똑같이 세므로 잠금 여부로 계정 존재가 드러나지 않는다.
+// ponytail: 계정 잠금은 남이 일부러 잠글 수 있다(최대 15분). 문제되면 잠금 대신 CAPTCHA 로.
 
 const WINDOW_MIN = 15;
-const MAX_FAILS = 5;
+export const LIMITS = { pair: 5, email: 10, ip: 30 } as const;
+
+// IP 를 모르면(0.0.0.0) 모두가 한 칸을 공유하게 되므로 IP 기준은 끈다.
+export function isLocked(c: { pair: number; email: number; ip: number }, ipKnown: boolean): boolean {
+  return c.pair >= LIMITS.pair || c.email >= LIMITS.email || (ipKnown && c.ip >= LIMITS.ip);
+}
 
 export interface LoginAttemptContext {
   email: string;
@@ -16,15 +25,16 @@ export interface LoginAttemptContext {
 
 export async function checkLoginLockout(ctx: LoginAttemptContext): Promise<void> {
   const windowStart = new Date(Date.now() - WINDOW_MIN * 60_000);
-  const recentFails = await db.loginAttempt.count({
-    where: {
-      emailTried: ctx.email,
-      ip: ctx.ip,
-      success: false,
-      createdAt: { gte: windowStart },
-    },
-  });
-  if (recentFails >= MAX_FAILS) {
+  // 세 기준을 쿼리 한 번으로 (DB 연결이 1개라 왕복을 줄인다)
+  const [c] = await db.$queryRaw<{ pair: number; email: number; ip: number }[]>`
+    SELECT
+      count(*) FILTER (WHERE "emailTried" = ${ctx.email} AND "ip" = ${ctx.ip})::int AS pair,
+      count(*) FILTER (WHERE "emailTried" = ${ctx.email})::int AS email,
+      count(*) FILTER (WHERE "ip" = ${ctx.ip})::int AS ip
+    FROM "LoginAttempt"
+    WHERE "success" = false AND "createdAt" >= ${windowStart}
+      AND ("emailTried" = ${ctx.email} OR "ip" = ${ctx.ip})`;
+  if (isLocked(c ?? { pair: 0, email: 0, ip: 0 }, ctx.ip !== '0.0.0.0')) {
     throw rateLimited(
       `로그인 시도가 너무 많습니다. ${WINDOW_MIN}분 후 다시 시도해주세요.`,
       WINDOW_MIN * 60
