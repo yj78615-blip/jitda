@@ -92,7 +92,7 @@ npx tsc --noEmit  # 커밋 전 필수
 **영상** — 개별 포스트 하나에 MP4(H.264) 하나, 50MB 이하
 - 별도 테이블 없이 `Image` 행(`contentType: video/mp4`, purpose `post_video`)에 담는다. 포스트의 `image_ids` 는 `[영상, 썸네일]` 순서. 회차·커버에는 서버가 거절
 - 형식·크기 규칙은 `src/lib/media.ts`, 코덱 검사·썸네일 캡처는 `src/lib/video-file.ts`, 재생 화면은 `/posts/[id]`
-- 포스트를 삭제하면 Storage 파일과 `Image` 행도 지운다(`removeFiles`). 회차·시리즈 삭제는 아직 파일을 남긴다
+- 포스트·회차·작품을 삭제하면 Storage 파일과 `Image` 행도 지운다(`src/lib/delete-content.ts`). 남아 있는 다른 콘텐츠가 쓰는 파일은 남긴다. 이 기능 전에 삭제한 회차의 파일은 그 작품을 삭제할 때 지워진다
 - 변환은 하지 않는다. 버킷 `images` 에 형식·크기 제한이 걸려 있으면 `video/mp4`·50MB 를 허용해야 한다 (확인 안 됨)
 
 **썸네일** — `src/lib/thumb.ts`(`gradientFor`, `fmt`, `GENRE_NAME_KO`), `src/components/cover-img.tsx`
@@ -153,7 +153,7 @@ npx tsc --noEmit  # 커밋 전 필수
 **검증 도구**
 - `node .omo/auth_e2e.mjs [주소]` — 인증 19항목 (데모 계정, 서버 필요)
 - `node .omo/flow_e2e.mjs [주소]` — 가입·로그인 이동·업로드·회차 편집·개수 표시 28항목. **시험용 DB 전용**(계정·작품을 만든다), 로컬 주소만 허용. 가짜 Storage 로 서버를 띄우는 법은 `.omo/fake_storage.mjs` 첫 줄
-- `node .omo/video_e2e.mjs [주소]` — 영상 포스트 규칙·게시·재생·삭제 34항목. flow_e2e 와 같은 조건 + ffmpeg. 서버는 3000번 포트여야 한다(다른 포트는 미들웨어가 HTTPS 로 보냄)
+- `node .omo/video_e2e.mjs [주소]` — 영상 포스트 규칙·게시·재생, 포스트·회차·작품 삭제 42항목. flow_e2e 와 같은 조건 + ffmpeg. 서버는 3000번 포트여야 한다(다른 포트는 미들웨어가 HTTPS 로 보냄)
 - 운영 빌드로 시험: `npm run build` 후 `NODE_ENV=production node node_modules/next/dist/bin/next start -p 3000`
 - 토큰 만료 재현: `src/lib/auth/tokens.ts` 의 `ACCESS_TOKEN_TTL_SEC` 를 임시로 3초로 빌드 (끝나면 원복 확인)
 

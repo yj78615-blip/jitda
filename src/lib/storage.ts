@@ -45,8 +45,11 @@ export const storagePath = (f: StoredFile, contentType: string) =>
 export async function removeFiles(files: StoredFile[]): Promise<void> {
   if (files.length === 0) return;
   const paths = files.flatMap((f) => Object.keys(EXT).map((type) => storagePath(f, type)));
-  const { error } = await client().storage.from(BUCKET).remove(paths);
-  if (error) throw new Error(`Storage 삭제 실패: ${error.message}`);
+  const bucket = client().storage.from(BUCKET);
+  for (let i = 0; i < paths.length; i += 1000) { // 한 번에 지울 수 있는 개수가 1000개
+    const { error } = await bucket.remove(paths.slice(i, i + 1000));
+    if (error) throw new Error(`Storage 삭제 실패: ${error.message}`);
+  }
 }
 
 // (미사용, 소용량 · 서버 프록시 경로가 필요할 때만 쓰이는 백업 헬퍼)

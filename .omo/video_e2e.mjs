@@ -111,5 +111,20 @@ await step('삭제', async () => {
   const log = removed().join('\n'); ok('남의 파일은 안 지움', !log.includes('victim') && log.includes(a)); ok('커버로 쓰는 이미지는 남김', !log.includes(b));
   ok('삭제 후 404', (await page.request.get(url)).status() === 404);
 });
+await step('회차·작품 삭제', async () => {
+  const has = (i) => readFileSync(REMOVED, 'utf8').includes(i), del = (p) => api('DELETE', p).then((r) => r.status());
+  const cover = await mkFile('series_cover', 'image/png'), shared = await mkFile('series_cover', 'image/png');
+  const mkSeries = async (cover_image_id) => { const d = await (await api('POST', '/series', { title: '삭제시험', genres: ['daily'], cover_image_id })).json(); return (d.series ?? d).id; };
+  const mkEp = async (s, image_ids) => { const d = await (await api('POST', `/series/${s}/episodes`, { title: 'e', image_ids })).json(); return (d.episode ?? d).id; };
+  const s1 = await mkSeries(cover), keep = await mkSeries(shared), im = []; for (let i = 0; i < 4; i++) im.push(await mkFile('episode_page', 'image/png'));
+  const e1 = await mkEp(s1, [im[0], shared]), e2 = await mkEp(s1, [im[1]]); await mkEp(keep, [im[2]]);
+  await api('POST', '/posts', { title: '공유', image_ids: [im[3]] }); await mkEp(s1, [im[3]]);
+  writeFileSync(FAIL, ''); let st; try { st = [await del('/episodes/' + e1), await del('/series/' + s1)]; } finally { rmSync(FAIL); }
+  ok('파일 삭제가 실패하면 회차·작품 유지', st.join() === '503,503' && (await api('GET', '/episodes/' + e1)).status() === 200, st.join());
+  ok('회차 삭제', await del('/episodes/' + e1) === 204 && (await api('GET', '/episodes/' + e1)).status() === 404);
+  ok('회차 이미지 파일 삭제', has(im[0])); ok('다른 회차·커버 파일은 유지', !has(im[1]) && !has(cover) && !has(shared));
+  ok('작품 삭제', await del('/series/' + s1) === 204 && (await api('GET', '/episodes/' + e2)).status() === 404);
+  ok('남은 회차·커버 파일 삭제', has(im[1]) && has(cover)); ok('다른 작품 파일은 유지', !has(im[2]) && !has(shared)); ok('포스트가 쓰는 파일은 유지', !has(im[3]));
+});
 ok('화면·보안 정책 오류 없음', errs.length === 0, errs.join(' | '));
 await br.close(); console.log('실패', fail); process.exit(fail ? 1 : 0);

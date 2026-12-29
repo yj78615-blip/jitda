@@ -11,6 +11,7 @@ import { resolveTagIds } from '@/lib/tags';
 import { toSeriesDTO } from '@/lib/mappers';
 import { requireUser, getSessionFromRequest } from '@/lib/auth/session';
 import { revalidateHome } from '@/lib/home-cache';
+import { deleteWithFiles } from '@/lib/delete-content';
 import { withCovers } from '@/lib/covers';
 
 export const runtime = 'nodejs';
@@ -165,16 +166,20 @@ export const DELETE = withErrors(async (req: NextRequest, ctx: { params: Promise
   const { user } = await requireUser(req);
   const existing = await db.series.findUnique({
     where: { id },
-    select: { id: true, authorId: true, deletedAt: true },
+    select: {
+      id: true, authorId: true, deletedAt: true, coverImageId: true,
+      episodes: { select: { id: true } }, // 예전에 삭제한 회차의 파일도 이때 함께 지운다
+    },
   });
   if (!existing || existing.deletedAt) throw notFound();
   assertOwner(existing.authorId, user.id);
 
   const now = new Date();
-  await db.$transaction([
+  const failed = await deleteWithFiles('작품을', { series: existing, episodeIds: existing.episodes.map((e) => e.id) }, [
     db.series.update({ where: { id }, data: { deletedAt: now } }),
     db.episode.updateMany({ where: { seriesId: id, deletedAt: null }, data: { deletedAt: now } }),
   ]);
+  if (failed) return failed;
   revalidateHome();
   return jsonNoContent();
 });

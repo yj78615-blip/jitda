@@ -9,6 +9,7 @@ import { zodErrorToFields, zPrefixedId } from '@/lib/schemas/common';
 import { toEpisodeDTO } from '@/lib/mappers';
 import { requireUser, getSessionFromRequest } from '@/lib/auth/session';
 import { revalidateHome } from '@/lib/home-cache';
+import { deleteWithFiles } from '@/lib/delete-content';
 
 export const runtime = 'nodejs';
 
@@ -155,7 +156,7 @@ export const DELETE = withErrors(async (req: NextRequest, ctx: { params: Promise
   const e = await loadEpisode(id);
   assertOwner(e.series.authorId, user.id);
 
-  await db.$transaction([
+  const failed = await deleteWithFiles('회차를', { episodeIds: [id] }, [
     db.episode.update({ where: { id }, data: { deletedAt: new Date() } }),
     // Series 집계 감소
     db.series.update({
@@ -166,6 +167,7 @@ export const DELETE = withErrors(async (req: NextRequest, ctx: { params: Promise
       },
     }),
   ]);
+  if (failed) return failed;
   revalidateHome();
   return jsonNoContent();
 });

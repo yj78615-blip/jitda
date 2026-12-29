@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from 'next/server';
+import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import {
   withErrors, jsonOk, jsonNoContent, badRequest, notFound, validationFailed,
@@ -8,9 +8,9 @@ import { UpdatePostSchema } from '@/lib/schemas/post';
 import { zodErrorToFields, zPrefixedId } from '@/lib/schemas/common';
 import { resolveTagIds } from '@/lib/tags';
 import { toPostDTO } from '@/lib/mappers';
-import { removeFiles } from '@/lib/storage';
 import { requireUser, getSessionFromRequest } from '@/lib/auth/session';
 import { revalidateHome } from '@/lib/home-cache';
+import { deleteWithFiles } from '@/lib/delete-content';
 
 export const runtime = 'nodejs';
 
@@ -127,31 +127,10 @@ export const DELETE = withErrors(async (req: NextRequest, ctx: { params: Promise
   if (p.deletedAt) throw notFound();
   assertOwner(p.authorId, user.id);
 
-  // 이 포스트에서만 쓰는 파일. 회차나 시리즈 커버로도 쓰이면 남긴다.
-  const attached = await db.image.findMany({
-    where: { postId: id, episodeId: null },
-    select: { id: true, purpose: true, uploaderId: true },
-  });
-  const covers = await db.series.findMany({
-    where: { coverImageId: { in: attached.map((f) => f.id) } },
-    select: { coverImageId: true },
-  });
-  const files = attached.filter((f) => !covers.some((c) => c.coverImageId === f.id));
-
-  // 파일을 먼저 지운다. 실패하면 포스트가 남아 있어 다시 삭제할 수 있다.
-  try {
-    await removeFiles(files);
-  } catch (e) {
-    console.error('[posts] 파일 삭제 실패', id, e);
-    // jsonError 는 운영에서 5xx 문구를 가리므로 직접 응답한다.
-    return NextResponse.json({
-      error: { code: 'internal_error', message: '파일을 지우지 못해 포스트를 삭제하지 않았습니다. 잠시 후 다시 시도해주세요.' },
-    }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
-  }
-  await db.$transaction([
-    db.image.deleteMany({ where: { id: { in: files.map((f) => f.id) } } }),
+  const failed = await deleteWithFiles('포스트를', { postId: id }, [
     db.post.update({ where: { id }, data: { deletedAt: new Date() } }),
   ]);
+  if (failed) return failed;
   revalidateHome();
   return jsonNoContent();
 });
