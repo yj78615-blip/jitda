@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
     remotePatterns: [
-      { protocol: 'https', hostname: 'cdn.jitda.com' },
+      { protocol: 'https', hostname: 'cdn.fromif.com' },
     ],
     formats: ['image/webp'],
   },
