@@ -10,7 +10,7 @@
 | 항목 | 값 |
 |---|---|
 | 이름 | **IF** (구 짓다) — 만약에서 시작되는 창작 |
-| 설명 문구 | 웹툰·일러스트·소설을 올리고, 마음에 드는 작가에게 바로 의뢰하세요. (소설·커미션 기능은 아직 없음) |
+| 설명 문구 | 웹툰과 일러스트를 올리고 감상하세요. (소설·커미션은 계획만 있고 아직 없음) |
 | 저장소 | `https://github.com/yj78615-blip/jitda` |
 | 배포 | `https://jitda-epl2.vercel.app` (Vercel Hobby) |
 | 자동 점검 | `vercel.json` cron 이 하루 1회(UTC 05시대) `/api/v1/health` 호출 → DB 테이블 조회로 Supabase 미사용 정지 예방 (보장은 아님). DB 장애 시 503. main 배포 후부터 동작 |
@@ -97,7 +97,7 @@ npx tsc --noEmit  # 커밋 전 필수
 
 - [x] **RLS 적용 완료 (2026-12-07)** — `20261206000000_enable_rls_all` 운영 DB 적용. 28개 테이블 RLS 켜짐, anon·authenticated 테이블 권한 0, anon 역할 실조회 거절 확인. 라이브 페이지·auth E2E·검색·업로드(서명 URL→PUT→공개 URL) 정상.
   새 테이블을 만들면 마이그레이션에 `ENABLE ROW LEVEL SECURITY` 를 꼭 넣을 것 (기본 권한은 회수돼 있지만 RLS 는 테이블마다 켜야 함).
-- [ ] 회원가입 화면의 이용약관·개인정보처리방침 링크가 404 (`/legal/*` 페이지 없음, 내용 결정 필요)
+- [ ] 이용약관·개인정보처리방침 페이지와 가입 화면 동의 문구 (404 라 링크를 뺐음. 실제 공개 가입을 받기 전 필요)
 - [ ] Phase 2 성인 별관: 목업 `docs/mockups/adult.html`, 스키마 초안 `docs/specs/phase2-adult.prisma`·`.sql` (미연결)
 - [ ] 위 3번의 라이브 확인 3가지
 - [ ] 커버 제거 (PATCH 가 `cover_image_id: null` 을 지원하지 않음)

@@ -309,11 +309,6 @@
 }
 .auth-social-btn:hover { background: var(--surface-2); }
 .auth-social-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.auth-terms {
-  margin-top: 20px; text-align: center; font-size: 12px;
-  color: var(--muted); line-height: 1.6;
-}
-.auth-terms a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 
 /* ==========================================================================
    Series detail page

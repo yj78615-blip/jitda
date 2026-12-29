@@ -203,11 +203,6 @@ function AuthForm() {
               네이버로 계속
             </button>
           </div>
-
-          <p className="auth-terms">
-            가입하면 <Link href="/legal/terms">이용약관</Link>과{' '}
-            <Link href="/legal/privacy">개인정보처리방침</Link>에 동의하게 됩니다.
-          </p>
         </div>
       </div>
     </div>
