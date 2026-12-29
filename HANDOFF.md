@@ -14,6 +14,7 @@
 | 저장소 | `https://github.com/yj78615-blip/jitda` |
 | 배포 | `https://jitda-epl2.vercel.app` (Vercel Hobby) |
 | 도메인 | `fromif.com` 으로 확정 (2026-12-29). 구매·Vercel 연결은 아직 확인 안 됨. `cdn.`·`api.` 하위 주소는 명세상 계획이며 현재 미사용 |
+| 자동 점검 | `vercel.json` cron 이 하루 1회(UTC 05시대) `/api/v1/health` 호출 → DB 테이블 조회로 Supabase 미사용 정지 예방 (보장은 아님). DB 장애 시 503. main 배포 후부터 동작 |
 | 로컬 경로 | `C:\Users\kor\jitda` |
 | 브랜치 | `main` (직접 푸시, PR 없음) |
 | 최신 커밋 | `991495d` (이 문서 커밋 직전) |
