@@ -132,7 +132,7 @@ export const PATCH = withErrors(async (req: NextRequest, ctx: { params: Promise<
     }
     await tx.series.update({ where: { id: e.seriesId }, data: { updatedAt: new Date() } });
     return u;
-  });
+  }, { timeout: 30_000, maxWait: 10_000 }); // 이미지가 많으면 기본 5초를 넘길 수 있다
 
   const images = await db.image.findMany({
     where: { episodeId: id },

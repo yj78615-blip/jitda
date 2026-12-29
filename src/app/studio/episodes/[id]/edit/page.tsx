@@ -4,7 +4,7 @@ import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth, authFetch } from '@/lib/auth-context';
-import { uploadImage } from '@/lib/upload-image';
+import { uploadImage, pickImages, errorText } from '@/lib/upload-image';
 
 interface EpisodeDTO {
   id: string;
@@ -40,7 +40,7 @@ export default function EditEpisodePage({ params }: { params: Promise<{ id: stri
     (async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/v1/episodes/${episodeId}`);
+        const res = await authFetch(`/api/v1/episodes/${episodeId}`);
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           setLoadError(`[${res.status}] ${err?.error?.message ?? '불러오기 실패'}`);
@@ -55,7 +55,7 @@ export default function EditEpisodePage({ params }: { params: Promise<{ id: stri
           .map<ImgItem>((img) => ({ kind: 'existing', imgId: img.id, url: img.url!, key: `e-${img.id}` }));
         setItems(existing);
       } catch (err) {
-        setLoadError(err instanceof Error ? err.message : '알 수 없는 오류');
+        setLoadError(errorText(err));
       } finally {
         setLoading(false);
       }
@@ -71,17 +71,14 @@ export default function EditEpisodePage({ params }: { params: Promise<{ id: stri
 
   const onPickFiles = (input: FileList | null) => {
     if (!input) return;
-    const picked: ImgItem[] = [];
-    for (let i = 0; i < input.length; i++) {
-      const f = input[i]!;
-      if (!f.type.startsWith('image/')) continue;
-      picked.push({
-        kind: 'staged',
-        key: `s-${f.name}-${f.size}-${f.lastModified}-${Math.random()}`,
-        file: f,
-        preview: URL.createObjectURL(f),
-      });
-    }
+    const { files, error: skipped } = pickImages(input, items.length);
+    setError(skipped);
+    const picked = files.map<ImgItem>((f) => ({
+      kind: 'staged',
+      key: `s-${f.name}-${f.size}-${f.lastModified}-${Math.random()}`,
+      file: f,
+      preview: URL.createObjectURL(f),
+    }));
     setItems((prev) => [...prev, ...picked]);
   };
 
@@ -135,9 +132,12 @@ export default function EditEpisodePage({ params }: { params: Promise<{ id: stri
         const err = await res.json().catch(() => ({}));
         throw new Error(err?.error?.message || '회차 저장 실패');
       }
+      // 저장된 새 이미지는 이제 기존 이미지다 (NEW 표시 제거)
+      setItems(items.map((it, i) =>
+        it.kind === 'staged' ? { kind: 'existing', imgId: imageIds[i]!, url: it.preview, key: it.key } : it));
       setOk(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '알 수 없는 오류');
+      setError(errorText(err));
     } finally {
       setSubmitting(false);
       setProgress('');
@@ -167,6 +167,8 @@ export default function EditEpisodePage({ params }: { params: Promise<{ id: stri
       </div>
 
       <form onSubmit={submit} className="studio-card" style={{ display: 'grid', gap: 20 }}>
+        {/* 올리는 동안 고친 내용은 반영되지 않으므로 잠근다 */}
+        <fieldset disabled={submitting} style={{ display: 'contents' }}>
         <div>
           <label htmlFor="e-title" className="studio-kpi-label" style={{ marginBottom: 6, display: 'block' }}>
             회차 제목 <span style={{ color: 'var(--accent)' }}>*</span>
@@ -234,10 +236,11 @@ export default function EditEpisodePage({ params }: { params: Promise<{ id: stri
             ))}
           </div>
         )}
+        </fieldset>
 
         {error && (
           <div style={{
-            padding: '10px 12px', fontSize: 13, borderRadius: 8,
+            whiteSpace: 'pre-line', padding: '10px 12px', fontSize: 13, borderRadius: 8,
             background: 'color-mix(in oklab, var(--danger) 12%, transparent)',
             color: 'var(--danger)',
           }}>{error}</div>
