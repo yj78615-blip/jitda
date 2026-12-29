@@ -13,6 +13,7 @@
 | 설명 문구 | 웹툰·일러스트·소설을 올리고, 마음에 드는 작가에게 바로 의뢰하세요. (소설·커미션 기능은 아직 없음) |
 | 저장소 | `https://github.com/yj78615-blip/jitda` |
 | 배포 | `https://jitda-epl2.vercel.app` (Vercel Hobby) |
+| 자동 점검 | `vercel.json` cron 이 하루 1회(UTC 05시대) `/api/v1/health` 호출 → DB 테이블 조회로 Supabase 미사용 정지 예방 (보장은 아님). DB 장애 시 503. main 배포 후부터 동작 |
 | 로컬 경로 | `C:\Users\kor\jitda` |
 | 브랜치 | `main` (직접 푸시, PR 없음) |
 | 최신 커밋 | `991495d` (이 문서 커밋 직전) |
