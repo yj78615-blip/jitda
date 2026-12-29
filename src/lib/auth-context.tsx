@@ -1,7 +1,6 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
 
 // ---- Types ----
 
@@ -75,7 +74,6 @@ export async function authFetch(url: string, init: RequestInit = {}): Promise<Re
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -104,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     accessToken = data.access_token!;
     accountId = data.user?.id ?? null;
     setUser(data.user ?? null);
-  }, [router]);
+  }, []);
 
   const signup = useCallback(async (body: { email: string; password: string; display_name: string; handle: string }) => {
     const res = await fetch('/api/v1/auth/signup', {
@@ -129,10 +127,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await withAuthLock(() => fetch('/api/v1/auth/logout', { method: 'POST' })).catch(() => {});
     accessToken = null;
     accountId = null;
-    setUser(null);
-    router.push('/');
-    router.refresh();
-  }, [router]);
+    // 화면 상태를 먼저 비우면 스튜디오가 로그인 화면으로 보내 버린다. 홈을 새로 열어 한 번에 초기화.
+    window.location.assign('/');
+  }, []);
 
   const refresh = useCallback(async () => {
     setUser(await refreshSession().catch(() => null));

@@ -1,11 +1,21 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 
 type Tab = 'login' | 'signup';
+
+// 로그인 뒤 이동할 주소. 우리 사이트 주소만 허용한다 (외부 사이트·javascript: 차단).
+function safeRedirect(raw: string | null): string {
+  try {
+    const url = new URL(raw || '/', window.location.origin);
+    return url.origin === window.location.origin ? url.href : '/';
+  } catch {
+    return '/';
+  }
+}
 
 export default function AuthPage() {
   return (
@@ -17,12 +27,18 @@ export default function AuthPage() {
 
 function AuthForm() {
   const searchParams = useSearchParams();
-  const { login, signup } = useAuth();
-  const redirectTo = searchParams.get('redirect') || '/';
+  const { user, login, signup } = useAuth();
+  const redirect = searchParams.get('redirect');
   const [tab, setTab] = useState<Tab>('login');
   const [form, setForm] = useState({ email: '', password: '', name: '', handle: '', confirmPassword: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // 로그인에 성공했거나 이미 로그인된 채로 들어오면 이동.
+  // hard navigation — ensures middleware sees refresh cookie
+  useEffect(() => {
+    if (user) window.location.replace(safeRedirect(redirect));
+  }, [user, redirect]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,8 +61,6 @@ function AuthForm() {
       } else {
         await login(form.email, form.password);
       }
-      // hard navigation — ensures middleware sees refresh cookie
-      window.location.href = redirectTo;
     } catch (err) {
       setError(err instanceof Error ? err.message : '오류가 발생했습니다.');
       setLoading(false);
@@ -112,8 +126,8 @@ function AuthForm() {
                     autoComplete="username"
                   />
                   <small style={{ color: 'var(--muted)', fontSize: 12, display: 'block', lineHeight: 1.5 }}>
-                    영문 소문자·숫자·언더스코어(_) 3~20자.<br />
-                    프로필 주소: <code>if.kr/@{form.handle || 'myname'}</code>
+                    영문 소문자·숫자·언더스코어(_)·하이픈(-)·마침표(.) 3~20자.<br />
+                    프로필 주소: <code>/@{form.handle || 'myname'}</code>
                   </small>
                 </div>
               </>

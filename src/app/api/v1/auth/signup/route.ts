@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { idFor } from '@/lib/id';
 import { withErrors, badRequest, conflict, jsonCreated, validationFailed } from '@/lib/api-error';
@@ -56,6 +57,12 @@ export const POST = withErrors(async (req: NextRequest) => {
       id: true, handle: true, displayName: true, avatarImageId: true,
       bio: true, createdAt: true,
     },
+  }).catch((e) => {
+    // 중복 검사와 생성 사이에 같은 값으로 먼저 가입된 경우
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+      throw conflict('이미 사용 중인 값이 있습니다.');
+    }
+    throw e;
   });
 
   // TODO: 이메일 인증 링크 발송 (Resend). 여기서는 큐잉 스텁.
