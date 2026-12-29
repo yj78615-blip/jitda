@@ -38,8 +38,9 @@ export interface ImageDTO {
   width: number | null;
   height: number | null;
   file_size: number | null;
+  content_type: string | null;
 }
-export function toImageDTO(img: Pick<Image, 'id' | 'url' | 'order' | 'width' | 'height' | 'fileSize'>): ImageDTO {
+export function toImageDTO(img: Pick<Image, 'id' | 'url' | 'order' | 'width' | 'height' | 'fileSize' | 'contentType'>): ImageDTO {
   return {
     id: img.id,
     url: img.url,
@@ -47,6 +48,7 @@ export function toImageDTO(img: Pick<Image, 'id' | 'url' | 'order' | 'width' | '
     width: img.width,
     height: img.height,
     file_size: img.fileSize,
+    content_type: img.contentType,
   };
 }
 
@@ -135,7 +137,7 @@ export interface EpisodeDTO {
 
 export function toEpisodeDTO(
   e: Episode,
-  images: Pick<Image, 'id' | 'url' | 'order' | 'width' | 'height' | 'fileSize'>[],
+  images: Pick<Image, 'id' | 'url' | 'order' | 'width' | 'height' | 'fileSize' | 'contentType'>[],
   navigation: { prev_id: string | null; next_id: string | null }
 ): EpisodeDTO {
   return {
@@ -200,7 +202,7 @@ export function toPostDTO(
   p: Post,
   author: Pick<User, 'id' | 'handle' | 'displayName' | 'bio' | 'createdAt'>,
   tags: Pick<Tag, 'slug' | 'isGenre'>[],
-  images: Pick<Image, 'id' | 'url' | 'order' | 'width' | 'height' | 'fileSize'>[]
+  images: Pick<Image, 'id' | 'url' | 'order' | 'width' | 'height' | 'fileSize' | 'contentType'>[]
 ): PostDTO {
   const t = splitTags(tags);
   return {

@@ -1,5 +1,6 @@
 import { db } from './db';
-import { forbidden, notFound } from './api-error';
+import { forbidden, notFound, validationFailed } from './api-error';
+import { VIDEO_TYPE } from './media';
 
 /**
  * 리소스 소유권 검증 헬퍼.
@@ -117,12 +118,13 @@ export async function assertCanReadPost(
  */
 export async function assertOwnedReadyImages(
   imageIds: string[],
-  uploaderId: string
+  uploaderId: string,
+  allowVideo = false
 ): Promise<void> {
   if (imageIds.length === 0) return;
   const images = await db.image.findMany({
     where: { id: { in: imageIds } },
-    select: { id: true, uploaderId: true, status: true },
+    select: { id: true, uploaderId: true, status: true, contentType: true },
   });
   if (images.length !== imageIds.length) {
     throw notFound('일부 이미지를 찾을 수 없습니다.');
@@ -136,5 +138,11 @@ export async function assertOwnedReadyImages(
         fields: { image_ids: '아직 처리되지 않은 이미지가 있습니다.' },
       });
     }
+  }
+  // 영상은 포스트에만, [영상] 또는 [영상, 썸네일] 로만 넣는다.
+  const video = images.find((img) => img.contentType === VIDEO_TYPE);
+  if (video && (!allowVideo || imageIds[0] !== video.id || imageIds.length > 2
+      || images.some((img) => img !== video && img.contentType === VIDEO_TYPE))) {
+    throw validationFailed({ fields: { image_ids: '영상은 포스트에 한 개만, 썸네일 한 장과 함께 올릴 수 있습니다.' } });
   }
 }

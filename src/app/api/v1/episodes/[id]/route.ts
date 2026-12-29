@@ -58,7 +58,7 @@ export const GET = withErrors(async (req: NextRequest, ctx: { params: Promise<{ 
   const images = await db.image.findMany({
     where: { episodeId: e.id },
     orderBy: { order: 'asc' },
-    select: { id: true, url: true, order: true, width: true, height: true, fileSize: true },
+    select: { id: true, url: true, order: true, width: true, height: true, fileSize: true, contentType: true },
   });
   const nav = await getNavigation(e.seriesId, e.order);
 
@@ -137,7 +137,7 @@ export const PATCH = withErrors(async (req: NextRequest, ctx: { params: Promise<
   const images = await db.image.findMany({
     where: { episodeId: id },
     orderBy: { order: 'asc' },
-    select: { id: true, url: true, order: true, width: true, height: true, fileSize: true },
+    select: { id: true, url: true, order: true, width: true, height: true, fileSize: true, contentType: true },
   });
   const nav = await getNavigation(updated.seriesId, updated.order);
   revalidateHome();

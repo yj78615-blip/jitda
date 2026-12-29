@@ -1041,3 +1041,21 @@ body:has(.viewer-app) .global-user-nav { display: none; }
     animation-duration: 0ms !important;
   }
 }
+
+/* 포스트 (영상) */
+.play-mark {
+  position: absolute; inset: 0; margin: auto; z-index: 1;
+  width: 44px; height: 44px; max-width: 70%; max-height: 70%;
+  display: grid; place-items: center; border-radius: 50%;
+  background: rgba(0,0,0,0.55); color: white; pointer-events: none;
+}
+.play-mark svg { width: 55%; height: 55%; }
+.studio-video-preview { width: 100%; max-height: 360px; border-radius: 8px; background: black; display: block; }
+.post-view { max-width: 960px; }
+.post-video {
+  display: block; max-width: 100%; max-height: 80vh; width: auto; margin: 0 auto;
+  background: black; border-radius: 8px;
+}
+.post-view-img { display: block; max-width: 100%; margin: 0 auto; }
+.post-view-title { font-size: 24px; font-weight: 800; margin: 20px 0 10px; overflow-wrap: anywhere; }
+.post-view-desc { margin: 16px 0; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }

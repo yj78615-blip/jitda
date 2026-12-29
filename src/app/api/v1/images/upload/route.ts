@@ -5,6 +5,7 @@ import { withErrors, jsonOk, badRequest, APIError } from '@/lib/api-error';
 import { requireUser } from '@/lib/auth/session';
 import { idFor } from '@/lib/id';
 import { createSignedUploadUrl } from '@/lib/storage';
+import { MEDIA_TYPES, VIDEO_TYPE, MAX_VIDEO_SIZE, maxSizeFor } from '@/lib/media';
 
 export const runtime = 'nodejs';
 
@@ -15,22 +16,22 @@ export const runtime = 'nodejs';
 // Body 는 JSON metadata 만. 파일 바이트는 클라가 반환된 signedUrl 로 직접 PUT.
 // 업로드 완료 후 클라는 PATCH /images/{id} 로 url + status=READY 로 전환.
 
-const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20 MiB (Storage 는 더 크지만 안전선)
-const ALLOWED_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
-
 const UploadSchema = z.object({
-  purpose: z.enum(['episode_page', 'series_cover', 'post_page', 'avatar', 'banner']),
-  content_type: z.enum(ALLOWED_CONTENT_TYPES),
-  file_size: z.number().int().positive().max(MAX_FILE_SIZE).optional(),
+  purpose: z.enum(['episode_page', 'series_cover', 'post_page', 'post_video', 'avatar', 'banner']),
+  content_type: z.enum(MEDIA_TYPES),
+  file_size: z.number().int().positive().max(MAX_VIDEO_SIZE).optional(),
   width: z.number().int().positive().max(20000).optional(),
   height: z.number().int().positive().max(20000).optional(),
-});
+})
+  .refine((v) => (v.purpose === 'post_video') === (v.content_type === VIDEO_TYPE), '영상은 포스트에만 올릴 수 있습니다.')
+  .refine((v) => (v.file_size ?? 0) <= maxSizeFor(v.content_type), '파일이 너무 큽니다.');
 
 function extFor(ct: string): string {
   return ct === 'image/jpeg' ? 'jpg'
        : ct === 'image/png'  ? 'png'
        : ct === 'image/webp' ? 'webp'
        : ct === 'image/gif'  ? 'gif'
+       : ct === VIDEO_TYPE   ? 'mp4'
        : 'bin';
 }
 

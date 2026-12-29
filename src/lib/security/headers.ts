@@ -14,6 +14,7 @@ function buildCSP(): string {
   return [
     "default-src 'self'",
     "img-src 'self' https://*.supabase.co https://*.supabase.in https://cdn.jitda.com data: blob:",
+    "media-src 'self' https://*.supabase.co https://*.supabase.in blob:",
     scriptSrc,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data:",

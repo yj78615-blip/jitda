@@ -52,7 +52,7 @@ export default async function AuthorProfilePage({
       authorProfile: {
         select: { subscriptionEnabled: true, subscriptionPrice: true, subscriptionCurrency: true },
       },
-      _count: { select: { followers: true, subscribers: true, series: true, posts: true } },
+      _count: { select: { followers: true, subscribers: true, series: true, posts: { where: { deletedAt: null, isAdult: false, publishedAt: { not: null, lte: new Date() } } } } },
     },
   });
 
@@ -137,6 +137,7 @@ export default async function AuthorProfilePage({
             authorId={author.id}
             authorName={author.displayName}
             series={series}
+            postCount={author._count.posts}
             subscription={subscription}
           />
         </div>

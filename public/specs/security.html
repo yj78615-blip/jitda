@@ -664,7 +664,7 @@ db.users.findOne({ email });</code></pre>
     <div class="table-wrap"><table>
       <thead><tr><th>검사</th><th>기준</th></tr></thead>
       <tbody>
-        <tr><td>MIME</td><td><code>image/png</code>, <code>image/jpeg</code>, <code>image/webp</code>만 허용</td></tr>
+        <tr><td>MIME</td><td><code>image/png</code>, <code>image/jpeg</code>, <code>image/webp</code>만 허용. 개별 포스트에 한해 <code>video/mp4</code>(50MB 이하, 재인코딩 없음)</td></tr>
         <tr><td>Magic bytes</td><td>MIME과 실제 시그니처가 일치하는지 서버가 확인</td></tr>
         <tr><td>크기</td><td>회당 100MB, 이미지 1장당 20MB 상한</td></tr>
         <tr><td>차원</td><td>최대 4000 × 20000 (초과 시 리사이즈)</td></tr>

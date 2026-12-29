@@ -172,7 +172,7 @@ export const POST = withErrors(async (req: NextRequest, ctx: { params: Promise<{
   const images = await db.image.findMany({
     where: { episodeId: episode.id },
     orderBy: { order: 'asc' },
-    select: { id: true, url: true, order: true, width: true, height: true, fileSize: true },
+    select: { id: true, url: true, order: true, width: true, height: true, fileSize: true, contentType: true },
   });
 
   const [prev, next] = await Promise.all([

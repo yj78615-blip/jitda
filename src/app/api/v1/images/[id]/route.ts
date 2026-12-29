@@ -4,11 +4,9 @@ import { db } from '@/lib/db';
 import { withErrors, jsonOk, notFound, badRequest, forbidden, APIError } from '@/lib/api-error';
 import { requireUser } from '@/lib/auth/session';
 import { toImageDTO } from '@/lib/mappers';
+import { MEDIA_TYPES, VIDEO_TYPE, MAX_VIDEO_SIZE, maxSizeFor } from '@/lib/media';
 
 export const runtime = 'nodejs';
-
-const MAX_FILE_SIZE = 20 * 1024 * 1024;
-const ALLOWED_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
 
 // url 은 Supabase Storage 공개 오브젝트 URL 만 허용.
 // ponytail: 도메인 화이트리스트를 env 로 뺄지는 Storage 실제 연결 시 결정.
@@ -19,8 +17,8 @@ const PatchImageSchema = z.object({
   status: z.enum(['READY', 'FAILED']).optional(),
   width: z.number().int().positive().max(20000).optional(),
   height: z.number().int().positive().max(20000).optional(),
-  file_size: z.number().int().positive().max(MAX_FILE_SIZE).optional(),
-  content_type: z.enum(ALLOWED_CONTENT_TYPES).optional(),
+  file_size: z.number().int().positive().max(MAX_VIDEO_SIZE).optional(),
+  content_type: z.enum(MEDIA_TYPES).optional(),
 }).strict();
 
 export const GET = withErrors(async (_req: NextRequest, ctx: { params: Promise<{ id: string }> }) => {
@@ -49,6 +47,12 @@ export const PATCH = withErrors(async (req: NextRequest, ctx: { params: Promise<
   const parsed = PatchImageSchema.safeParse(raw);
   if (!parsed.success) throw badRequest('잘못된 이미지 업데이트 요청입니다.');
   const body = parsed.data;
+
+  // 영상 ↔ 이미지로 바꿔치기해 용도·크기 제한을 피하지 못하게 한다.
+  const type = body.content_type ?? image.contentType ?? '';
+  if ((type === VIDEO_TYPE) !== (image.contentType === VIDEO_TYPE) || (body.file_size ?? 0) > maxSizeFor(type)) {
+    throw badRequest('잘못된 이미지 업데이트 요청입니다.');
+  }
 
   // READY 로 전환하려면 url 이 반드시 함께 있어야 한다.
   const nextStatus = body.status ?? image.status;

@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
+import { VIDEO_TYPE } from '@/lib/media';
 import {
   withErrors, jsonOk, jsonNoContent, notFound, badRequest, validationFailed,
 } from '@/lib/api-error';
@@ -93,9 +94,9 @@ export const PATCH = withErrors(async (req: NextRequest, ctx: { params: Promise<
   if (body.cover_image_id) {
     const img = await db.image.findUnique({
       where: { id: body.cover_image_id },
-      select: { uploaderId: true, status: true },
+      select: { uploaderId: true, status: true, contentType: true },
     });
-    if (!img || img.uploaderId !== user.id || img.status !== 'READY') {
+    if (!img || img.uploaderId !== user.id || img.status !== 'READY' || img.contentType === VIDEO_TYPE) {
       throw validationFailed({ fields: { cover_image_id: '유효하지 않은 커버 이미지입니다.' } });
     }
   }

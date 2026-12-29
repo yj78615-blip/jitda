@@ -64,7 +64,7 @@ export const GET = withErrors(async (req: NextRequest) => {
       tags: { include: { tag: { select: { slug: true, isGenre: true } } } },
       images: {
         orderBy: { order: 'asc' },
-        select: { id: true, url: true, order: true, width: true, height: true, fileSize: true },
+        select: { id: true, url: true, order: true, width: true, height: true, fileSize: true, contentType: true },
       },
     },
   });
@@ -101,7 +101,7 @@ export const POST = withErrors(async (req: NextRequest) => {
   if (!parsed.success) throw validationFailed({ fields: zodErrorToFields(parsed.error) });
   const body = parsed.data;
 
-  await assertOwnedReadyImages(body.image_ids, user.id);
+  await assertOwnedReadyImages(body.image_ids, user.id, true);
   const tagIds = await resolveTagIds({ genres: body.genres, tags: body.tags });
   const id = idFor.post();
   const publishedAt = body.published_at ? new Date(body.published_at) : new Date();
@@ -146,7 +146,7 @@ export const POST = withErrors(async (req: NextRequest) => {
     db.image.findMany({
       where: { postId: post.id },
       orderBy: { order: 'asc' },
-      select: { id: true, url: true, order: true, width: true, height: true, fileSize: true },
+      select: { id: true, url: true, order: true, width: true, height: true, fileSize: true, contentType: true },
     }),
   ]);
 
