@@ -332,7 +332,7 @@ function WorksSection({
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const deleteSeries = async (id: string, title: string) => {
-    if (!confirm(`"${title}" 작품 전체를 삭제하시겠어요? 회차·이미지도 함께 사라지고 되돌릴 수 없습니다.`)) return;
+    if (!confirm(`"${title}" 작품 전체를 삭제하시겠어요? 회차와 이미지 파일도 함께 지워지고 되돌릴 수 없습니다.`)) return;
     setDeletingId(id); setDeleteError(null);
     try {
       const res = await authFetch(`/api/v1/series/${id}`, {
@@ -587,7 +587,7 @@ function EpisodeManagePanel({ seriesId }: { seriesId: string }) {
   useEffect(() => { fetchEps(); }, [fetchEps]);
 
   const deleteEpisode = async (id: string, title: string) => {
-    if (!confirm(`"${title}" 회차를 삭제하시겠어요? 되돌릴 수 없습니다.`)) return;
+    if (!confirm(`"${title}" 회차를 삭제하시겠어요? 이미지 파일도 함께 지워지고 되돌릴 수 없습니다.`)) return;
     setDeletingId(id);
     try {
       const res = await authFetch(`/api/v1/episodes/${id}`, {
