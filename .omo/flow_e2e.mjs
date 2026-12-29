@@ -105,6 +105,7 @@ await step('삭제한 회차·작품은 세지 않음', async () => {
   const shown = async () => { await page.goto(B + '/series/' + s); return [await page.locator('.series-stat', { hasText: '화' }).last().locator('.series-stat-value').innerText(), await page.locator('.series-section-count').innerText(), await page.locator('.episode-item').count()].join(); };
   const before = await shown(); await api('DELETE', '/episodes/' + eps[1]); const after = await shown();
   ok('회차 수', before === '3,3화,3' && after === '2,2화,2', `${before} → ${after}`);
+  ok('첫화 보기는 첫 화로', (await page.locator('.btn-read').getAttribute('href')) === '/episodes/' + eps[0]);
   const works = async () => { await page.goto(B + '/@e2e' + id); return page.locator('.stat', { hasText: '시리즈' }).locator('.num').innerText(); };
   const w1 = await works(); await api('DELETE', '/series/' + s); const w2 = await works(); ok('작가 페이지 시리즈 수', +w1 - +w2 === 1, `${w1} → ${w2}`);
 });

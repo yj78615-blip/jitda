@@ -79,7 +79,7 @@ export default async function SeriesDetailPage({
                 </div>
               </div>
               <div className="series-actions">
-                <Link className="btn btn-primary btn-read" href={`/episodes/${series.episodes[0]?.id ?? '#'}`}>
+                <Link className="btn btn-primary btn-read" href={`/episodes/${series.episodes.at(-1)?.id ?? '#'}`}>
                   {series.episodes.length > 0 ? '첫화 보기' : '준비중'}
                 </Link>
                 <button className="btn btn-like" disabled>
