@@ -98,6 +98,7 @@ npx tsc --noEmit  # 커밋 전 필수
 
 - [x] **RLS 적용 완료 (2026-12-07)** — `20261206000000_enable_rls_all` 운영 DB 적용. 28개 테이블 RLS 켜짐, anon·authenticated 테이블 권한 0, anon 역할 실조회 거절 확인. 라이브 페이지·auth E2E·검색·업로드(서명 URL→PUT→공개 URL) 정상.
   새 테이블을 만들면 마이그레이션에 `ENABLE ROW LEVEL SECURITY` 를 꼭 넣을 것 (기본 권한은 회수돼 있지만 RLS 는 테이블마다 켜야 함).
+- [ ] 회원가입 화면의 이용약관·개인정보처리방침 링크가 404 (`/legal/*` 페이지 없음, 내용 결정 필요)
 - [ ] Phase 2 성인 별관: 목업 `docs/mockups/adult.html`, 스키마 초안 `docs/specs/phase2-adult.prisma`·`.sql` (미연결)
 - [ ] 위 3번의 라이브 확인 3가지
 - [ ] 커버 제거 (PATCH 가 `cover_image_id: null` 을 지원하지 않음)
@@ -146,6 +147,7 @@ npx tsc --noEmit  # 커밋 전 필수
 
 **검증 도구**
 - `node .omo/auth_e2e.mjs [주소]` — 인증 19항목 (데모 계정, 서버 필요)
+- `node .omo/flow_e2e.mjs [주소]` — 가입·로그인 이동·업로드·회차 편집 25항목. **시험용 DB 전용**(계정·작품을 만든다), 로컬 주소만 허용. 가짜 Storage 로 서버를 띄우는 법은 `.omo/fake_storage.mjs` 첫 줄
 - 운영 빌드로 시험: `npm run build` 후 `NODE_ENV=production node node_modules/next/dist/bin/next start -p 3000`
 - 토큰 만료 재현: `src/lib/auth/tokens.ts` 의 `ACCESS_TOKEN_TTL_SEC` 를 임시로 3초로 빌드 (끝나면 원복 확인)
 
