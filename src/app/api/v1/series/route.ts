@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
+import { VIDEO_TYPE } from '@/lib/media';
 import { idFor } from '@/lib/id';
 import { withErrors, jsonOk, jsonCreated, badRequest, validationFailed } from '@/lib/api-error';
 import { CreateSeriesSchema, SeriesListQuerySchema } from '@/lib/schemas/series';
@@ -125,9 +126,9 @@ export const POST = withErrors(async (req: NextRequest) => {
   if (body.cover_image_id) {
     const img = await db.image.findUnique({
       where: { id: body.cover_image_id },
-      select: { id: true, uploaderId: true, status: true },
+      select: { id: true, uploaderId: true, status: true, contentType: true },
     });
-    if (!img || img.uploaderId !== user.id) throw validationFailed({ fields: { cover_image_id: '커버 이미지를 찾을 수 없습니다.' } });
+    if (!img || img.uploaderId !== user.id || img.contentType === VIDEO_TYPE) throw validationFailed({ fields: { cover_image_id: '커버 이미지를 찾을 수 없습니다.' } });
     if (img.status !== 'READY') throw validationFailed({ fields: { cover_image_id: '커버 이미지가 아직 처리되지 않았습니다.' } });
   }
 

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import CoverImg from '@/components/cover-img';
+import { PostThumb } from '@/components/post-media';
 import Link from 'next/link';
 import type { SeriesDTO, PostDTO } from '@/lib/mappers';
 
@@ -14,6 +15,7 @@ interface Props {
   authorId: string;
   authorName: string;
   series: SeriesDTO[];
+  postCount: number;
   subscription: { enabled: boolean; price: number | null; currency: string };
 }
 
@@ -32,7 +34,7 @@ const GENRE_NAMES: Record<string, string> = {
 
 type Tab = 'series' | 'posts' | 'salon';
 
-export default function AuthorContent({ authorId, authorName, series, subscription }: Props) {
+export default function AuthorContent({ authorId, authorName, series, postCount, subscription }: Props) {
   const [tab, setTab] = useState<Tab>('series');
   const [sort, setSort] = useState<'latest' | 'popular'>('latest');
   const [posts, setPosts] = useState<PostDTO[]>([]);
@@ -72,7 +74,7 @@ export default function AuthorContent({ authorId, authorName, series, subscripti
             role="tab"
             aria-selected={tab === 'posts'}
           >
-            포스트<span className="tab-count">{posts.length || 0}</span>
+            포스트<span className="tab-count">{postCount}</span>
           </button>
           <button
             className={`tab${tab === 'salon' ? ' active' : ''}`}
@@ -157,6 +159,7 @@ export default function AuthorContent({ authorId, authorName, series, subscripti
             <div className="post-grid">
               {posts.map((p) => (
                 <Link key={p.id} href={`/posts/${p.id}`} className="post-cell">
+                  {!p.is_subscriber_only && <PostThumb images={p.images} />}
                   <span className="post-cell-title">{p.title}</span>
                   <div className="post-overlay">
                     <div className="post-overlay-title">{p.title}</div>

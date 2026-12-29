@@ -4,6 +4,7 @@ import { unstable_cache } from 'next/cache';
 import { db } from '@/lib/db';
 import { withCovers } from '@/lib/covers';
 import CoverImg from '@/components/cover-img';
+import { PostThumb } from '@/components/post-media';
 import { HOME_TAG } from '@/lib/home-cache';
 import { GENRES, isGenreSlug, type GenreSlug } from '@/lib/genres';
 import { GENRE_NAME_KO, gradientFor, fmt } from '@/lib/thumb';
@@ -45,8 +46,11 @@ const loadPopularPosts = unstable_cache(
     },
     orderBy: [{ viewsCount: 'desc' }, { id: 'desc' }],
     take: 10,
-    include: { author: authorSel, tags: tagsSel },
-  }), ['home-posts'], cacheOpts);
+    include: {
+      author: authorSel, tags: tagsSel,
+      images: { orderBy: { order: 'asc' }, take: 2, select: { url: true, contentType: true } }, // 영상 + 썸네일
+    },
+  }), ['home-posts-media'], cacheOpts);
 
 const loadLatestSeries = unstable_cache(
   async (genre: GenreSlug | null) => withCovers(await db.series.findMany({
@@ -195,8 +199,9 @@ function PostRankCard({ p, rank }: { p: PostRow; rank: number }) {
   const genre = p.tags.find((t) => t.tag.isGenre)?.tag.slug;
   const [g1, g2] = gradientFor(genre, p.id);
   return (
-    <Link className="rank-card post-card" href={`/@${p.author.handle}`} style={{ ['--g1' as string]: g1, ['--g2' as string]: g2 } as React.CSSProperties}>
+    <Link className="rank-card post-card" href={`/posts/${p.id}`} style={{ ['--g1' as string]: g1, ['--g2' as string]: g2 } as React.CSSProperties}>
       <div className="thumb">
+        {!p.isSubscriberOnly && <PostThumb images={p.images.map((i) => ({ url: i.url, content_type: i.contentType }))} />}
         <span className="rank-num">{String(rank).padStart(2, '0')}</span>
         <span className="thumb-title">{p.title}</span>
       </div>

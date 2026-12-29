@@ -1406,7 +1406,7 @@ Header: Authorization: Bearer &lt;token&gt;</code></pre>
         <code class="endpoint-path">/api/v1/posts</code>
         <span class="auth-tag auth-user">USER</span>
       </div>
-      <p class="endpoint-desc">개별 포스트 작성.</p>
+      <p class="endpoint-desc">개별 포스트 작성. 영상 포스트는 <code>image_ids</code>에 <code>[영상, 썸네일]</code> 순서로 넣는다 (영상 1개).</p>
       <div class="req-res">
         <div>
           <div class="block-label">Request Body</div>
@@ -1503,9 +1503,9 @@ Header: Authorization: Bearer &lt;token&gt;</code></pre>
           <div class="block-label">Request Body</div>
 <pre><code>{
   "filename": "cover.png",
-  "content_type": "image/png",           // image/png | image/jpeg | image/webp
+  "content_type": "image/png",           // image/png | image/jpeg | image/webp | image/gif | video/mp4 (post_video 전용, 최대 50MB)
   "size": 842123,                        // bytes, max 100MB
-  "purpose": "series_cover"              // series_cover | episode_page | post_page | avatar | banner
+  "purpose": "series_cover"              // series_cover | episode_page | post_page | post_video | avatar | banner
 }</code></pre>
         </div>
         <div>

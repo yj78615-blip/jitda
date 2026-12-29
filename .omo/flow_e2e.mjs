@@ -8,7 +8,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const img = (name, mimeType = 'image/png') => ({ name, mimeType, buffer: PNG });
 let fail = 0; const ok = (n, c, x = '') => { console.log(c ? '통과' : '실패', n, x); if (!c) fail++; };
 const step = async (n, f) => { try { await f(); } catch (e) { ok(n + ' (중단)', false, e.message.split('\n')[0]); } };
-const br = await chromium.launch(); const ctx = await br.newContext(); ctx.setDefaultTimeout(8000);
+const br = await chromium.launch(); const ctx = await br.newContext({ extraHTTPHeaders: { 'x-forwarded-for': `10.2.${Date.now() % 250}.7` } }); ctx.setDefaultTimeout(8000); // 실행마다 가입 횟수 제한을 새로
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
 let puts = 0, failPut = 0, slow = 0;
 await ctx.route('https://fake.supabase.co/**', async (r) => {
@@ -75,7 +75,7 @@ await step('업로드', async () => {
   ok('51장은 올리기 전에 안내', puts === 0 && (await epForm().innerText()).includes('50장'), `PUT ${puts}`);
   await page.reload(); await settled(); await nav('업로드'); await page.selectOption('#e-series', { label: '첫 작품' });
   puts = 0; failPut = 3; await page.fill('#e-title', '1화'); await epForm().locator('input[type=file]').setInputFiles([img('1.png'), img('2.png'), img('3.png')]);
-  await page.click('button:has-text("회차 게시하기")'); await page.waitForFunction(() => /실패|오류|Failed|fetch/i.test([...document.querySelectorAll('form')].at(-1).innerText));
+  await page.click('button:has-text("회차 게시하기")'); await page.waitForFunction(() => /실패|오류|Failed|fetch/i.test([...document.querySelectorAll('form')].find((f) => f.innerText.includes('새 회차 게시')).innerText));
   const t = await epForm().innerText(); ok('끊김 안내가 한국어', !/Failed to fetch/.test(t), t.match(/.*(Failed|네트워크|실패).*/)?.[0]);
   failPut = 0; slow = 300; await page.click('button:has-text("회차 게시하기")'); await page.waitForTimeout(80);
   ok('올리는 동안 이미지 편집 잠김', await epForm().locator('button[title="삭제"]').first().isDisabled({ timeout: 500 }).catch(() => false));

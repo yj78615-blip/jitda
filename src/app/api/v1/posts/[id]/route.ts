@@ -33,7 +33,7 @@ async function assembleDTO(id: string) {
     db.image.findMany({
       where: { postId: id },
       orderBy: { order: 'asc' },
-      select: { id: true, url: true, order: true, width: true, height: true, fileSize: true },
+      select: { id: true, url: true, order: true, width: true, height: true, fileSize: true, contentType: true },
     }),
   ]);
   return toPostDTO(post, author, tags, images);
@@ -64,7 +64,7 @@ export const PATCH = withErrors(async (req: NextRequest, ctx: { params: Promise<
   if (!parsed.success) throw validationFailed({ fields: zodErrorToFields(parsed.error) });
   const body = parsed.data;
 
-  if (body.image_ids) await assertOwnedReadyImages(body.image_ids, user.id);
+  if (body.image_ids) await assertOwnedReadyImages(body.image_ids, user.id, true);
   const tagsToApply = body.genres || body.tags
     ? await resolveTagIds({ genres: body.genres ?? [], tags: body.tags ?? [] })
     : null;

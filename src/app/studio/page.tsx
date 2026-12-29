@@ -1,9 +1,13 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, Fragment } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, Fragment } from 'react';
 import Link from 'next/link';
 import { useAuth, authFetch, type AuthUser } from '@/lib/auth-context';
 import { uploadImage, pickImages, errorText, IMAGE_ACCEPT } from '@/lib/upload-image';
+import { checkVideo, captureFrame } from '@/lib/video-file';
+import { VIDEO_TYPE } from '@/lib/media';
+import { PostThumb } from '@/components/post-media';
+import type { PostDTO } from '@/lib/mappers';
 import { GENRES } from '@/lib/genres';
 import { useRouter } from 'next/navigation';
 import CoverImg from '@/components/cover-img';
@@ -162,6 +166,7 @@ export default function StudioPage() {
         )}
         {section === 'works' && (
           <WorksSection
+            userId={user?.id}
             series={series}
             tab={worksTab}
             onTabChange={setWorksTab}
@@ -178,8 +183,10 @@ export default function StudioPage() {
             series={series}
             onCreated={async () => {
               if (user) await fetchSeries(user.id);
+              setWorksTab('series');
               setSection('works');
             }}
+            onPosted={() => { setWorksTab('posts'); setSection('works'); }}
           />
         )}
         {section === 'payouts' && <PayoutsSection />}
@@ -311,10 +318,11 @@ function DashboardSection({
    ================================================================ */
 
 function WorksSection({
-  series, tab, onTabChange, loading, onNav, onNewEpisode, onRefresh,
+  userId, series, tab, onTabChange, loading, onNav, onNewEpisode, onRefresh,
 }: {
   series: SeriesItem[]; tab: WorksTab; onTabChange: (t: WorksTab) => void;
   loading: boolean; onNav: (s: Section) => void;
+  userId?: string;
   onNewEpisode: (seriesId: string) => void;
   onRefresh: () => Promise<void> | void;
 }) {
@@ -478,8 +486,71 @@ function WorksSection({
           </div>
         )
       ) : (
-        <div className="studio-empty">개별 포스트 기능은 준비 중입니다.</div>
+        <PostsPanel userId={userId} />
       )}
+    </>
+  );
+}
+
+/* ---------- 개별 포스트 목록 (영상) ---------- */
+function PostsPanel({ userId }: { userId?: string }) {
+  const [posts, setPosts] = useState<PostDTO[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!userId) return;
+    try { setPosts(await fetchAll<PostDTO>(`/api/v1/posts?author_id=${userId}&limit=50`)); }
+    catch (err) { setError(errorText(err)); }
+  }, [userId]);
+  useEffect(() => { load(); }, [load]);
+
+  const remove = async (p: PostDTO) => {
+    if (!confirm(`"${p.title}" 포스트를 삭제하시겠어요? 되돌릴 수 없습니다.`)) return;
+    setDeletingId(p.id); setError(null);
+    try {
+      const res = await authFetch(`/api/v1/posts/${p.id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error?.message ?? '삭제 실패');
+      await load();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  if (error && !posts) return <FormMsg tone="danger">{error}</FormMsg>;
+  if (!posts) return <div className="studio-loading"><span className="spinner" /></div>;
+  if (posts.length === 0) return <div className="studio-empty">아직 포스트가 없어요. 업로드에서 영상을 올려보세요.</div>;
+  return (
+    <>
+      {error && <FormMsg tone="danger">{error}</FormMsg>}
+      <div className="studio-table-wrap">
+        <table className="studio-table">
+          <thead><tr><th>포스트</th><th className="num">조회수</th><th>게시</th><th /></tr></thead>
+          <tbody>
+            {posts.map((p) => (
+              <tr key={p.id}>
+                <td>
+                  <div className="studio-table-title-cell">
+                    <div className="studio-table-thumb"><PostThumb images={p.images} /></div>
+                    <Link href={`/posts/${p.id}`} className="studio-table-title">{p.title}</Link>
+                  </div>
+                </td>
+                <td className="num">{fmtNum(p.stats.views)}</td>
+                <td>{relTime(p.published_at ?? p.created_at)}</td>
+                <td>
+                  <div className="studio-row-actions">
+                    <button className="studio-row-btn" disabled={deletingId === p.id} onClick={() => remove(p)}>
+                      {deletingId === p.id ? '삭제 중...' : '삭제'}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }
@@ -607,9 +678,10 @@ function EpisodeManagePanel({ seriesId }: { seriesId: string }) {
    ================================================================ */
 
 function UploadSection({
-  onCreated, series, initialSeriesId,
+  onCreated, onPosted, series, initialSeriesId,
 }: {
   initialSeriesId: string;
+  onPosted: () => void;
   onCreated: () => Promise<void> | void;
   series: SeriesItem[];
 }) {
@@ -618,13 +690,14 @@ function UploadSection({
       <div className="studio-page-head">
         <div>
           <h1 className="studio-page-title">업로드</h1>
-          <div className="studio-page-sub">새 시리즈를 만들거나 회차를 게시하세요</div>
+          <div className="studio-page-sub">새 시리즈를 만들거나 회차, 영상을 게시하세요</div>
         </div>
       </div>
 
       <div style={{ display: 'grid', gap: 24 }}>
         <SeriesForm onSaved={onCreated} />
         <NewEpisodeForm series={series} initialSeriesId={initialSeriesId} onCreated={onCreated} />
+        <NewVideoForm onPosted={onPosted} />
       </div>
     </>
   );
@@ -948,6 +1021,121 @@ function NewEpisodeForm({
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button type="submit" className="btn studio-btn-accent" disabled={submitting || files.length === 0}>
           {submitting ? '게시 중...' : '회차 게시하기'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/* ---------- 영상 게시 폼 (포스트 하나 = 영상 하나) ---------- */
+function NewVideoForm({ onPosted }: { onPosted: () => void }) {
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [genre, setGenre] = useState('');
+  const [video, setVideo] = useState<{ file: File; preview: string } | null>(null);
+  const [ready, setReady] = useState(false); // 첫 장면이 보여야 썸네일을 만들 수 있다
+  const [progress, setProgress] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const player = useRef<HTMLVideoElement>(null);
+  const submitting = progress !== '';
+
+  const preview = video?.preview;
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  const onPick = async (file?: File) => {
+    if (!file) return;
+    const invalid = await checkVideo(file);
+    setError(invalid);
+    if (invalid) return;
+    setReady(false);
+    setVideo({ file, preview: URL.createObjectURL(file) });
+  };
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const el = player.current;
+    if (!video || !el || !ready) return;
+    setError(null);
+    setProgress('썸네일 만드는 중...');
+    try {
+      el.pause();
+      const thumb = await captureFrame(el);
+      const size = { width: el.videoWidth, height: el.videoHeight };
+      const videoId = await uploadImage(video.file, 'post_video', {
+        ...size, onProgress: (n) => setProgress(`영상 업로드 중 ${n}%`),
+      });
+      setProgress('마무리하는 중...');
+      const thumbId = await uploadImage(thumb, 'post_page');
+      const res = await authFetch('/api/v1/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: title.trim(),
+          ...(description.trim() ? { description: description.trim() } : {}),
+          genres: genre ? [genre] : [],
+          image_ids: [videoId, thumbId],
+        }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error?.message ?? '게시하지 못했습니다.');
+      onPosted();
+    } catch (err) {
+      setError(errorText(err));
+      setProgress('');
+    }
+  };
+
+  const label = { marginBottom: 6, display: 'block' };
+  return (
+    <form onSubmit={submit} className="studio-card" style={{ display: 'grid', gap: 20, maxWidth: 640 }}>
+      <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>새 영상 게시</h3>
+      <fieldset disabled={submitting} style={{ display: 'contents' }}>
+        <div>
+          <label htmlFor="v-title" className="studio-kpi-label" style={label}>
+            영상 제목 <span style={{ color: 'var(--accent)' }}>*</span>
+          </label>
+          <input id="v-title" type="text" value={title} onChange={(e) => setTitle(e.target.value)}
+            maxLength={100} required style={INPUT_STYLE} />
+        </div>
+        <div>
+          <label htmlFor="v-desc" className="studio-kpi-label" style={label}>설명</label>
+          <textarea id="v-desc" value={description} onChange={(e) => setDescription(e.target.value)}
+            maxLength={1000} rows={3} style={INPUT_STYLE} />
+        </div>
+        <div>
+          <label htmlFor="v-genre" className="studio-kpi-label" style={label}>장르</label>
+          <select id="v-genre" value={genre} onChange={(e) => setGenre(e.target.value)} style={INPUT_STYLE}>
+            <option value="">선택 안 함</option>
+            {GENRES.map((g) => <option key={g.slug} value={g.slug}>{g.nameKo}</option>)}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="v-file" className="studio-kpi-label" style={label}>
+            영상 <span style={{ color: 'var(--accent)' }}>*</span>{' '}
+            <span style={{ color: 'var(--muted)', fontSize: 11 }}>(MP4 · H.264 · 50MB 이하)</span>
+          </label>
+          <input id="v-file" type="file" accept={VIDEO_TYPE} style={{ fontSize: 13, maxWidth: '100%' }}
+            onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = ''; }} />
+        </div>
+      </fieldset>
+      {video && (
+        <div>
+          <video ref={player} src={video.preview} controls={!submitting} muted playsInline preload="auto"
+            className="studio-video-preview"
+            onLoadedMetadata={(e) => { e.currentTarget.currentTime = Math.min(1, e.currentTarget.duration / 2); }}
+            onSeeked={() => setReady(true)}
+            onError={() => { setVideo(null); setError(`${video.file.name}: 재생할 수 없는 영상입니다. H.264(MP4)로 다시 내보내 주세요.`); }} />
+          <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 6, overflowWrap: 'anywhere' }}>
+            {video.file.name} · 지금 멈춰 있는 장면이 썸네일이 됩니다.
+          </div>
+        </div>
+      )}
+
+      {error && <FormMsg tone="danger">{error}</FormMsg>}
+      {progress && <FormMsg tone="neutral">{progress}</FormMsg>}
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button type="submit" className="btn studio-btn-accent" disabled={submitting || !ready || !video}>
+          {submitting ? '게시 중...' : '영상 게시하기'}
         </button>
       </div>
     </form>
