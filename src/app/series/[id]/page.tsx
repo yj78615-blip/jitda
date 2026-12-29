@@ -22,7 +22,6 @@ export default async function SeriesDetailPage({
         orderBy: { order: 'desc' },
         select: { id: true, title: true, order: true, publishedAt: true, viewsCount: true, likesCount: true },
       },
-      _count: { select: { episodes: true } },
     },
   });
 
@@ -75,7 +74,7 @@ export default async function SeriesDetailPage({
                   <span className="series-stat-label">좋아요</span>
                 </div>
                 <div className="series-stat">
-                  <span className="series-stat-value">{series._count.episodes}</span>
+                  <span className="series-stat-value">{series.episodes.length}</span>
                   <span className="series-stat-label">화</span>
                 </div>
               </div>
@@ -101,7 +100,7 @@ export default async function SeriesDetailPage({
           <section className="series-section">
             <div className="series-section-head">
               <h2 className="series-section-title">에피소드</h2>
-              <span className="series-section-count">{series._count.episodes}화</span>
+              <span className="series-section-count">{series.episodes.length}화</span>
             </div>
             {series.episodes.length === 0 ? (
               <div className="empty-state">아직 에피소드가 없습니다.</div>
