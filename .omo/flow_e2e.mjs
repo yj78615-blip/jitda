@@ -92,6 +92,22 @@ await step('회차 편집', async () => {
   ok('순서 유지', now[0] === orig[0] && now[1] === orig[1] && now[3] === orig[2]);
 });
 await step('회차 뷰어', async () => { const e = page.url().match(/epi_\w+/)[0]; await page.goto(B + '/episodes/' + e); await page.waitForSelector('.viewer-panel-img'); ok('뷰어에 4장', await page.locator('.viewer-panel-img').count() === 4); });
+await step('삭제한 회차·작품은 세지 않음', async () => {
+  const { access_token: t } = await (await page.request.post(B + '/api/v1/auth/login', { data: { email, password: pw } })).json();
+  const api = (method, p, data) => page.request.fetch(B + '/api/v1' + p, { method, headers: { authorization: 'Bearer ' + t }, data });
+  const make = async (title) => { const d = await (await api('POST', '/series', { title, genres: ['daily'] })).json(); return (d.series ?? d).id; };
+  const s = await make('세기'), eps = [];
+  for (let i = 0; i < 3; i++) {
+    const { image } = await (await api('POST', '/images/upload', { purpose: 'episode_page', content_type: 'image/png' })).json();
+    await api('PATCH', '/images/' + image.id, { status: 'READY', url: image.public_url });
+    const d = await (await api('POST', `/series/${s}/episodes`, { title: 'e' + i, image_ids: [image.id] })).json(); eps.push((d.episode ?? d).id);
+  }
+  const shown = async () => { await page.goto(B + '/series/' + s); return [await page.locator('.series-stat', { hasText: '화' }).last().locator('.series-stat-value').innerText(), await page.locator('.series-section-count').innerText(), await page.locator('.episode-item').count()].join(); };
+  const before = await shown(); await api('DELETE', '/episodes/' + eps[1]); const after = await shown();
+  ok('회차 수', before === '3,3화,3' && after === '2,2화,2', `${before} → ${after}`);
+  const works = async () => { await page.goto(B + '/@e2e' + id); return page.locator('.stat', { hasText: '시리즈' }).locator('.num').innerText(); };
+  const w1 = await works(); await api('DELETE', '/series/' + s); const w2 = await works(); ok('작가 페이지 시리즈 수', +w1 - +w2 === 1, `${w1} → ${w2}`);
+});
 await step('작품이 많을 때', async () => {
   const { access_token: t } = await (await page.request.post(B + '/api/v1/auth/login', { data: { email, password: pw } })).json();
   for (let i = 0; i < 53; i++) await page.request.post(B + '/api/v1/series', { headers: { authorization: 'Bearer ' + t }, data: { title: '작품' + i, genres: ['daily'] } });

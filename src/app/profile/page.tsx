@@ -52,7 +52,7 @@ export default async function AuthorProfilePage({
       authorProfile: {
         select: { subscriptionEnabled: true, subscriptionPrice: true, subscriptionCurrency: true },
       },
-      _count: { select: { followers: true, subscribers: true, series: true, posts: { where: { deletedAt: null, isAdult: false, publishedAt: { not: null, lte: new Date() } } } } },
+      _count: { select: { followers: true, subscribers: true, series: { where: { deletedAt: null, isAdult: false } }, posts: { where: { deletedAt: null, isAdult: false, publishedAt: { not: null, lte: new Date() } } } } },
     },
   });
 
