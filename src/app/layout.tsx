@@ -6,7 +6,7 @@ import UserNav from '@/components/user-nav';
 
 export const metadata: Metadata = {
   title: 'IF — 만약에서 시작되는 창작',
-  description: '웹툰과 일러스트를 올리고 감상하세요.',
+  description: '웹툰과 영상을 올리고 감상하세요.',
 };
 
 export default function RootLayout({
