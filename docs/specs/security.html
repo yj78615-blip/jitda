@@ -306,7 +306,7 @@
 
     <h3><span class="num">2.1</span>HTTPS 전면 강제</h3>
     <ul>
-      <li>모든 도메인(<code>jitda.com</code>, <code>api.jitda.com</code>, <code>cdn.jitda.com</code>)은 <strong>HTTPS 필수</strong>.</li>
+      <li>모든 도메인(<code>fromif.com</code>, <code>api.fromif.com</code>, <code>cdn.fromif.com</code>)은 <strong>HTTPS 필수</strong>.</li>
       <li>HTTP 요청은 CloudFlare/Vercel 엣지에서 <code>301</code>로 HTTPS 리다이렉트.</li>
       <li>TLS 1.2 이상만. TLS 1.0 · 1.1 · SSLv3 비활성.</li>
       <li>인증서: Let's Encrypt (CloudFlare 자동) 또는 Vercel 관리형.</li>
@@ -316,10 +316,10 @@
     <p>모든 응답에 다음 헤더를 세팅한다 (프록시 또는 애플리케이션 미들웨어).</p>
 <pre><code>Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
 Content-Security-Policy:  default-src 'self';
-                          img-src 'self' https://cdn.jitda.com data:;
+                          img-src 'self' https://cdn.fromif.com data:;
                           script-src 'self';
                           style-src 'self' 'unsafe-inline';
-                          connect-src 'self' https://api.jitda.com https://api.stripe.com;
+                          connect-src 'self' https://api.fromif.com https://api.stripe.com;
                           frame-src https://js.stripe.com https://hooks.stripe.com;
                           object-src 'none';
                           base-uri 'self';
@@ -338,7 +338,7 @@ Cross-Origin-Resource-Policy: same-site</code></pre>
 
     <h3><span class="num">2.3</span>CORS</h3>
     <ul>
-      <li>API 서버는 <code>Access-Control-Allow-Origin</code>을 <strong>화이트리스트</strong>로만 반환 (<code>https://jitda.com</code>, staging 도메인). 와일드카드 금지.</li>
+      <li>API 서버는 <code>Access-Control-Allow-Origin</code>을 <strong>화이트리스트</strong>로만 반환 (<code>https://fromif.com</code>, staging 도메인). 와일드카드 금지.</li>
       <li><code>Access-Control-Allow-Credentials: true</code>는 필요한 경로만.</li>
     </ul>
 
@@ -670,7 +670,7 @@ db.users.findOne({ email });</code></pre>
         <tr><td>차원</td><td>최대 4000 × 20000 (초과 시 리사이즈)</td></tr>
         <tr><td>재인코딩</td><td><code>sharp</code>로 <strong>재인코딩 후 저장</strong> — 임베디드 스크립트·메타데이터 제거</td></tr>
         <tr><td>EXIF</td><td>회전 정보만 반영, 위치 등 개인정보 삭제</td></tr>
-        <tr><td>스토리지</td><td>공용 웹 오리진과 <strong>분리된 도메인</strong>(<code>cdn.jitda.com</code>)에서 서빙. 실행 스크립트 차단.</td></tr>
+        <tr><td>스토리지</td><td>공용 웹 오리진과 <strong>분리된 도메인</strong>(<code>cdn.fromif.com</code>)에서 서빙. 실행 스크립트 차단.</td></tr>
       </tbody>
     </table></div>
 

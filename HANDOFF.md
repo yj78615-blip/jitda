@@ -13,6 +13,7 @@
 | 설명 문구 | 웹툰·일러스트·소설을 올리고, 마음에 드는 작가에게 바로 의뢰하세요. (소설·커미션 기능은 아직 없음) |
 | 저장소 | `https://github.com/yj78615-blip/jitda` |
 | 배포 | `https://jitda-epl2.vercel.app` (Vercel Hobby) |
+| 도메인 | `fromif.com` 으로 확정 (2026-12-29). 구매·Vercel 연결은 아직 확인 안 됨. `cdn.`·`api.` 하위 주소는 명세상 계획이며 현재 미사용 |
 | 로컬 경로 | `C:\Users\kor\jitda` |
 | 브랜치 | `main` (직접 푸시, PR 없음) |
 | 최신 커밋 | `991495d` (이 문서 커밋 직전) |
