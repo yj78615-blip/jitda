@@ -2,16 +2,9 @@
 
 import { useAuth } from '@/lib/auth-context';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 
 export default function UserNav() {
   const { user, loading, logout } = useAuth();
-  const router = useRouter();
-
-  const handleLogout = async () => {
-    await logout();
-    router.refresh();
-  };
 
   if (loading) {
     return (
@@ -25,7 +18,7 @@ export default function UserNav() {
     return (
       <nav className="user-nav">
         <Link className="btn btn-ghost" href="/studio">{user.display_name}님</Link>
-        <button className="btn btn-ghost btn-logout" onClick={handleLogout}>로그아웃</button>
+        <button className="btn btn-ghost btn-logout" onClick={logout}>로그아웃</button>
       </nav>
     );
   }
