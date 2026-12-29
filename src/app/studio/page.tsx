@@ -506,7 +506,7 @@ function PostsPanel({ userId }: { userId?: string }) {
   useEffect(() => { load(); }, [load]);
 
   const remove = async (p: PostDTO) => {
-    if (!confirm(`"${p.title}" 포스트를 삭제하시겠어요? 되돌릴 수 없습니다.`)) return;
+    if (!confirm(`"${p.title}" 포스트를 삭제하시겠어요? 올린 파일도 함께 지워지고 되돌릴 수 없습니다.`)) return;
     setDeletingId(p.id); setError(null);
     try {
       const res = await authFetch(`/api/v1/posts/${p.id}`, { method: 'DELETE' });
