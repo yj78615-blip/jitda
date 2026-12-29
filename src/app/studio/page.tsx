@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, Fragment } from 'react';
 import Link from 'next/link';
 import { useAuth, authFetch, type AuthUser } from '@/lib/auth-context';
-import { uploadImage, IMAGE_ACCEPT } from '@/lib/upload-image';
+import { uploadImage, pickImages, errorText, IMAGE_ACCEPT } from '@/lib/upload-image';
 import { GENRES } from '@/lib/genres';
 import { useRouter } from 'next/navigation';
 import CoverImg from '@/components/cover-img';
@@ -16,7 +16,6 @@ interface SeriesItem {
   stats: { views_total: number; likes_total: number; subscribers_only_count: number };
   updated_at: string; created_at: string;
 }
-interface SeriesListResp { items: SeriesItem[] }
 
 const STATUS_KO: Record<string, string> = { ongoing: '연재중', hiatus: '휴재', completed: '완결' };
 
@@ -24,6 +23,20 @@ type Section = 'dashboard' | 'works' | 'upload' | 'payouts' | 'settings';
 type WorksTab = 'series' | 'posts';
 
 /* ---------- helpers ---------- */
+// 목록 API 는 한 번에 일부만 준다. 내 작품·회차는 빠짐없이 보여야 하므로 끝까지 이어 받는다.
+async function fetchAll<T>(url: string): Promise<T[]> {
+  const items: T[] = [];
+  let cursor: string | null = null;
+  do {
+    const res: Response = await fetch(cursor ? `${url}&cursor=${encodeURIComponent(cursor)}` : url);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error?.message ?? '목록을 불러올 수 없습니다.');
+    items.push(...(data.items ?? []));
+    cursor = data.has_more ? data.next_cursor : null;
+  } while (cursor);
+  return items;
+}
+
 const fmtNum = (n: number): string => {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M';
   if (n >= 1_000) return (n / 1_000).toFixed(1).replace(/\.0$/, '') + 'k';
@@ -58,17 +71,14 @@ export default function StudioPage() {
   const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [section, setSection] = useState<Section>('dashboard');
+  const [uploadTo, setUploadTo] = useState(''); // '+ 새 회차' 를 누른 작품
   const [worksTab, setWorksTab] = useState<WorksTab>('series');
   const [series, setSeries] = useState<SeriesItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchSeries = useCallback(async (uid: string) => {
     try {
-      const r = await fetch(`/api/v1/series?author_id=${uid}`);
-      if (r.ok) {
-        const d: SeriesListResp = await r.json();
-        setSeries(d.items ?? []);
-      }
+      setSeries(await fetchAll<SeriesItem>(`/api/v1/series?author_id=${uid}&limit=50`));
     } catch { /* empty fallback */ }
   }, []);
 
@@ -110,7 +120,7 @@ export default function StudioPage() {
             <button
               key={item.key}
               className={`studio-nav-item${section === item.key ? ' active' : ''}`}
-              onClick={() => setSection(item.key)}
+              onClick={() => { setUploadTo(''); setSection(item.key); }}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
                 strokeLinecap="round" strokeLinejoin="round">
@@ -157,11 +167,14 @@ export default function StudioPage() {
             onTabChange={setWorksTab}
             loading={loading}
             onNav={setSection}
+            onNewEpisode={(id) => { setUploadTo(id); setSection('upload'); }}
             onRefresh={async () => { if (user) await fetchSeries(user.id); }}
           />
         )}
         {section === 'upload' && (
           <UploadSection
+            key={uploadTo}
+            initialSeriesId={uploadTo}
             series={series}
             onCreated={async () => {
               if (user) await fetchSeries(user.id);
@@ -298,10 +311,11 @@ function DashboardSection({
    ================================================================ */
 
 function WorksSection({
-  series, tab, onTabChange, loading, onNav, onRefresh,
+  series, tab, onTabChange, loading, onNav, onNewEpisode, onRefresh,
 }: {
   series: SeriesItem[]; tab: WorksTab; onTabChange: (t: WorksTab) => void;
   loading: boolean; onNav: (s: Section) => void;
+  onNewEpisode: (seriesId: string) => void;
   onRefresh: () => Promise<void> | void;
 }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -428,7 +442,7 @@ function WorksSection({
                           >
                             {editingId === s.id ? '편집 접기' : '정보 편집'}
                           </button>
-                          <button className="studio-row-btn" onClick={() => onNav('upload')}>+ 새 회차</button>
+                          <button className="studio-row-btn" onClick={() => onNewEpisode(s.id)}>+ 새 회차</button>
                           <button
                             className="studio-row-btn"
                             onClick={() => deleteSeries(s.id, s.title)}
@@ -491,16 +505,9 @@ function EpisodeManagePanel({ seriesId }: { seriesId: string }) {
   const fetchEps = useCallback(async () => {
     setLoading(true); setError(null);
     try {
-      const res = await fetch(`/api/v1/series/${seriesId}/episodes?sort=order_asc`);
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        setError(err?.error?.message ?? '회차 목록을 불러올 수 없습니다.');
-        return;
-      }
-      const data = await res.json() as { items: EpisodeItem[] };
-      setEpisodes(data.items ?? []);
-    } catch {
-      setError('네트워크 오류');
+      setEpisodes(await fetchAll<EpisodeItem>(`/api/v1/series/${seriesId}/episodes?sort=order_asc&limit=100`));
+    } catch (err) {
+      setError(errorText(err));
     } finally {
       setLoading(false);
     }
@@ -600,8 +607,9 @@ function EpisodeManagePanel({ seriesId }: { seriesId: string }) {
    ================================================================ */
 
 function UploadSection({
-  onCreated, series,
+  onCreated, series, initialSeriesId,
 }: {
+  initialSeriesId: string;
   onCreated: () => Promise<void> | void;
   series: SeriesItem[];
 }) {
@@ -616,7 +624,7 @@ function UploadSection({
 
       <div style={{ display: 'grid', gap: 24 }}>
         <SeriesForm onSaved={onCreated} />
-        <NewEpisodeForm series={series} onCreated={onCreated} />
+        <NewEpisodeForm series={series} initialSeriesId={initialSeriesId} onCreated={onCreated} />
       </div>
     </>
   );
@@ -675,8 +683,7 @@ function SeriesForm({ initial, onSaved }: { initial?: SeriesItem; onSaved: () =>
       await onSaved();
       setCover(null);
     } catch (err) {
-      // uploadImage 가 던진 Error 는 안내 문구, TypeError 는 네트워크 실패
-      setError(err instanceof Error && err.name === 'Error' ? err.message : '네트워크 오류. 잠시 후 다시 시도해주세요.');
+      setError(errorText(err));
     } finally {
       setSubmitting(false);
     }
@@ -767,12 +774,13 @@ function SeriesForm({ initial, onSaved }: { initial?: SeriesItem; onSaved: () =>
 interface StagedFile { key: string; file: File; preview: string }
 
 function NewEpisodeForm({
-  series, onCreated,
+  series, initialSeriesId, onCreated,
 }: {
+  initialSeriesId: string;
   series: SeriesItem[];
   onCreated: () => Promise<void> | void;
 }) {
-  const [seriesId, setSeriesId] = useState('');
+  const [seriesId, setSeriesId] = useState(initialSeriesId);
   const [title, setTitle] = useState('');
   const [files, setFiles] = useState<StagedFile[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -792,16 +800,13 @@ function NewEpisodeForm({
 
   const onPickFiles = (input: FileList | null) => {
     if (!input) return;
-    const picked: StagedFile[] = [];
-    for (let i = 0; i < input.length; i++) {
-      const f = input[i]!;
-      if (!f.type.startsWith('image/')) continue;
-      picked.push({
-        key: `${f.name}-${f.size}-${f.lastModified}-${Math.random()}`,
-        file: f,
-        preview: URL.createObjectURL(f),
-      });
-    }
+    const { files: ok, error: skipped } = pickImages(input, files.length);
+    setError(skipped);
+    const picked = ok.map<StagedFile>((f) => ({
+      key: `${f.name}-${f.size}-${f.lastModified}-${Math.random()}`,
+      file: f,
+      preview: URL.createObjectURL(f),
+    }));
     setFiles((prev) => [...prev, ...picked]);
   };
 
@@ -854,7 +859,7 @@ function NewEpisodeForm({
       setFiles([]); setTitle('');
       await onCreated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '알 수 없는 오류');
+      setError(errorText(err));
     } finally {
       setSubmitting(false);
       setProgress('');
@@ -876,6 +881,8 @@ function NewEpisodeForm({
     <form onSubmit={submit} className="studio-card" style={{ display: 'grid', gap: 20, maxWidth: 640 }}>
       <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>새 회차 게시</h3>
 
+      {/* 올리는 동안 고친 내용은 반영되지 않으므로 잠근다 */}
+      <fieldset disabled={submitting} style={{ display: 'contents' }}>
       <div>
         <label htmlFor="e-series" className="studio-kpi-label" style={{ marginBottom: 6, display: 'block' }}>
           시리즈 <span style={{ color: 'var(--accent)' }}>*</span>
@@ -896,7 +903,7 @@ function NewEpisodeForm({
       <div>
         <label className="studio-kpi-label" style={{ marginBottom: 6, display: 'block' }}>
           이미지 <span style={{ color: 'var(--accent)' }}>*</span>{' '}
-          <span style={{ color: 'var(--muted)', fontSize: 11 }}>(최대 20MiB · jpg/png/webp/gif)</span>
+          <span style={{ color: 'var(--muted)', fontSize: 11 }}>(최대 50장 · 장당 20MB · jpg/png/webp/gif)</span>
         </label>
         <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple
           onChange={(e) => { onPickFiles(e.target.files); e.target.value = ''; }}
@@ -932,6 +939,7 @@ function NewEpisodeForm({
           ))}
         </div>
       )}
+      </fieldset>
 
       {error && <FormMsg tone="danger">{error}</FormMsg>}
       {ok && !error && <FormMsg tone="success">회차를 게시했습니다.</FormMsg>}
@@ -974,7 +982,7 @@ function FormMsg({ tone, children }: { tone: 'danger' | 'success' | 'neutral'; c
     : 'color-mix(in oklab, var(--muted) 12%, transparent)';
   const fg = tone === 'danger' ? 'var(--danger)' : tone === 'success' ? 'var(--success)' : 'var(--ink)';
   return (
-    <div style={{ padding: '10px 12px', fontSize: 13, borderRadius: 8, background: bg, color: fg }}>
+    <div style={{ padding: '10px 12px', fontSize: 13, borderRadius: 8, background: bg, color: fg, whiteSpace: 'pre-line' }}>
       {children}
     </div>
   );
