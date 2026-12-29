@@ -1,0 +1,102 @@
+// 가입·로그인 이동·업로드 E2E: node .omo/flow_e2e.mjs [주소]
+// 시험용 DB 전용(계정·작품을 만든다). 서버의 Storage 는 https://fake.supabase.co 로 두고 서명 응답을 흉내 내야 한다 (fake_storage.mjs 참고).
+import { chromium } from 'playwright';
+const B = process.argv[2] ?? 'http://localhost:3000';
+if (!/^http:\/\/(localhost|127\.0\.0\.1)/.test(B)) throw new Error('로컬 시험 서버에서만 실행하세요.');
+const id = Math.random().toString(36).slice(2, 8), email = `e2e${id}@example.com`, pw = `Zx9!${id}Qwmn`;
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const img = (name, mimeType = 'image/png') => ({ name, mimeType, buffer: PNG });
+let fail = 0; const ok = (n, c, x = '') => { console.log(c ? '통과' : '실패', n, x); if (!c) fail++; };
+const step = async (n, f) => { try { await f(); } catch (e) { ok(n + ' (중단)', false, e.message.split('\n')[0]); } };
+const br = await chromium.launch(); const ctx = await br.newContext(); ctx.setDefaultTimeout(8000);
+const page = await ctx.newPage(); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+let puts = 0, failPut = 0, slow = 0;
+await ctx.route('https://fake.supabase.co/**', async (r) => {
+  if (r.request().method() !== 'PUT') return r.fulfill({ status: 200, contentType: 'image/png', body: PNG });
+  puts++; if (slow) await new Promise((z) => setTimeout(z, slow));
+  if (failPut && puts === failPut) return r.abort();
+  return r.fulfill({ status: 200, json: {} });
+});
+await ctx.route('https://evil.example/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'evil' }));
+const settled = () => page.waitForFunction(() => document.querySelector('.user-nav') && !document.querySelector('.user-nav span.btn'));
+const login = async (redirect) => {
+  await ctx.clearCookies();
+  await page.goto(B + '/auth' + (redirect == null ? '' : '?redirect=' + encodeURIComponent(redirect))); await settled();
+  await page.fill('#email', email); await page.fill('#password', pw); await page.click('form button[type=submit]');
+};
+const nav = (t) => page.locator('.studio-nav-item', { hasText: t }).click();
+const series = async (name) => {
+  await nav('업로드'); await page.fill('#s-title-new', name);
+  await page.locator('form', { hasText: '새 시리즈 만들기' }).locator('button[aria-pressed]').first().click();
+  await page.click('button:has-text("시리즈 만들기")'); await page.locator('.studio-table-title', { hasText: name }).waitFor();
+};
+const epForm = () => page.locator('form', { hasText: '새 회차 게시' });
+
+await step('가입', async () => {
+  await page.goto(B + '/auth'); await settled(); await page.click('[role=tab]:has-text("회원가입")');
+  ok('프로필 주소 안내에 남의 도메인 없음', !(await page.locator('.auth-form').innerText()).includes('if.kr'));
+  await page.fill('#name', '시험작가'); await page.fill('#handle', 'e2e' + id); await page.fill('#email', email);
+  await page.fill('#password', pw); await page.fill('#confirmPassword', pw + 'x'); await page.click('form button[type=submit]');
+  ok('비밀번호 불일치 안내', (await page.locator('.auth-error').innerText()).includes('일치하지'));
+  await page.fill('#confirmPassword', pw); await page.click('form button[type=submit]'); await page.waitForURL(B + '/'); await settled();
+  ok('가입 후 자동 로그인', await page.locator('.btn-logout').count() > 0);
+});
+await step('중복 가입', async () => {
+  const mk = (h, e) => page.request.post(B + '/api/v1/auth/signup', { data: { email: e, password: pw, display_name: 'x', handle: h } });
+  ok('중복 이메일 409', (await mk('z' + id, email)).status() === 409);
+  const two = await Promise.all([mk('r' + id, `r${id}@example.com`), mk('r' + id, `r${id}@example.com`)]);
+  ok('동시 가입은 201·409', two.map((r) => r.status()).sort().join() === '201,409', two.map((r) => r.status()).join());
+});
+await step('이동 주소', async () => {
+  await login('/studio'); await page.waitForURL(B + '/studio'); ok('내부 주소로 이동', true);
+  for (const bad of ['https://evil.example/', '//evil.example/', '/\\evil.example/', 'javascript:void(window.__x=1)']) {
+    await login(bad); await page.waitForTimeout(1500);
+    ok('외부·스크립트 주소 차단', page.url() === B + '/' && !(await page.evaluate(() => window.__x)), bad + ' → ' + page.url());
+  }
+  await page.goto(B + '/auth?redirect=/studio'); await page.waitForTimeout(2000);
+  ok('로그인 상태로 /auth 열면 이동', page.url() === B + '/studio', page.url());
+});
+await step('스튜디오 로그아웃', async () => {
+  await login('/studio'); await page.waitForURL(B + '/studio'); await settled();
+  await page.click('.btn-logout'); await page.waitForTimeout(2000); ok('로그아웃하면 홈', page.url() === B + '/', page.url());
+});
+await step('업로드', async () => {
+  await login('/studio'); await page.waitForURL(B + '/studio'); await settled();
+  await series('첫 작품'); await page.waitForTimeout(50); await series('둘째 작품');
+  for (const n of ['첫 작품', '둘째 작품']) {
+    await nav('작품 관리'); await page.locator('tr', { hasText: n }).locator('button:has-text("+ 새 회차")').click();
+    await page.waitForSelector('#e-series'); const s = await page.locator('#e-series option:checked').innerText(); ok('누른 작품이 선택됨', s === n, `${n} → ${s}`);
+  }
+  puts = 0; await epForm().locator('input[type=file]').setInputFiles([img('a.png'), img('b.heic', 'image/heic')]);
+  await page.waitForTimeout(200); ok('지원 안 하는 형식은 고르는 즉시 안내', (await epForm().innerText()).includes('b.heic'));
+  await page.reload(); await settled(); await nav('업로드'); await page.selectOption('#e-series', { label: '첫 작품' });
+  puts = 0; await page.fill('#e-title', '많음'); await epForm().locator('input[type=file]').setInputFiles(Array.from({ length: 51 }, (_, i) => img(`${i}.png`)));
+  await page.click('button:has-text("회차 게시하기")', { timeout: 1500 }).catch(() => {}); await page.waitForTimeout(400);
+  ok('51장은 올리기 전에 안내', puts === 0 && (await epForm().innerText()).includes('50장'), `PUT ${puts}`);
+  await page.reload(); await settled(); await nav('업로드'); await page.selectOption('#e-series', { label: '첫 작품' });
+  puts = 0; failPut = 3; await page.fill('#e-title', '1화'); await epForm().locator('input[type=file]').setInputFiles([img('1.png'), img('2.png'), img('3.png')]);
+  await page.click('button:has-text("회차 게시하기")'); await page.waitForFunction(() => /실패|오류|Failed|fetch/i.test([...document.querySelectorAll('form')].at(-1).innerText));
+  const t = await epForm().innerText(); ok('끊김 안내가 한국어', !/Failed to fetch/.test(t), t.match(/.*(Failed|네트워크|실패).*/)?.[0]);
+  failPut = 0; slow = 300; await page.click('button:has-text("회차 게시하기")'); await page.waitForTimeout(80);
+  ok('올리는 동안 이미지 편집 잠김', await epForm().locator('button[title="삭제"]').first().isDisabled({ timeout: 500 }).catch(() => false));
+  await page.locator('.studio-table-title', { hasText: '첫 작품' }).waitFor(); slow = 0;
+  ok('재시도 때 실패한 장만 다시 올림', puts === 4, `PUT ${puts} (기대 4)`);
+});
+await step('회차 편집', async () => {
+  await page.locator('tr', { hasText: '첫 작품' }).locator('button:has-text("회차 관리")').click(); await page.locator('a:has-text("편집")').click();
+  await page.waitForSelector('text=총 3장'); const orig = await page.locator('form img').evaluateAll((a) => a.map((x) => x.src));
+  await page.locator('input[type=file]').setInputFiles([img('new.png')]); await page.locator('button[title="위로"]').last().click();
+  puts = 0; await page.click('button:has-text("변경사항 저장")'); await page.waitForSelector('text=저장 완료'); ok('편집 저장', puts === 1);
+  await page.click('button:has-text("변경사항 저장")'); await page.waitForTimeout(1000); ok('다시 저장해도 재업로드 없음', puts === 1, `PUT ${puts}`);
+  await page.reload(); await page.waitForSelector('text=총 4장'); const now = await page.locator('form img').evaluateAll((a) => a.map((x) => x.src));
+  ok('순서 유지', now[0] === orig[0] && now[1] === orig[1] && now[3] === orig[2]);
+});
+await step('회차 뷰어', async () => { const e = page.url().match(/epi_\w+/)[0]; await page.goto(B + '/episodes/' + e); await page.waitForSelector('.viewer-panel-img'); ok('뷰어에 4장', await page.locator('.viewer-panel-img').count() === 4); });
+await step('작품이 많을 때', async () => {
+  const { access_token: t } = await (await page.request.post(B + '/api/v1/auth/login', { data: { email, password: pw } })).json();
+  for (let i = 0; i < 53; i++) await page.request.post(B + '/api/v1/series', { headers: { authorization: 'Bearer ' + t }, data: { title: '작품' + i, genres: ['daily'] } });
+  await page.goto(B + '/studio'); await settled(); await nav('작품 관리'); await page.waitForSelector('.studio-row-actions');
+  const n = await page.locator('.studio-row-actions').count(); ok('작품 55개 모두 표시', n === 55, String(n));
+});
+ok('화면 오류 없음', errs.length === 0, errs.join(' | '));
+await br.close(); console.log('실패', fail); process.exit(fail ? 1 : 0);
