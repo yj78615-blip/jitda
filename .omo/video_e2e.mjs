@@ -1,9 +1,10 @@
 // 영상 포스트 E2E: node .omo/video_e2e.mjs [주소]  — flow_e2e.mjs 와 같은 시험 서버·시험용 DB 에서 실행. ffmpeg 필요.
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { REMOVED, FAIL } from './fake_storage.mjs';
 const B = process.argv[2] ?? 'http://localhost:3000', SHOT = process.argv[3];
 if (!/^http:\/\/(localhost|127\.0\.0\.1)/.test(B)) throw new Error('로컬 시험 서버에서만 실행하세요.');
 const id = Math.random().toString(36).slice(2, 8), email = `v${id}@example.com`, pw = `Zx9!${id}Qwmn`;
@@ -94,8 +95,20 @@ await step('목록', async () => {
   await page.click('.tab:has-text("포스트")'); await page.locator('.post-cell .play-mark').waitFor(); await page.locator('.post-cell').click(); await page.waitForURL(url); ok('작가 페이지에서 열림', true);
 });
 await step('삭제', async () => {
-  await page.goto(B + '/studio'); await settled(); await nav('작품 관리'); await page.click('.studio-works-tab:has-text("개별 포스트")'); page.once('dialog', (d) => d.accept());
-  await page.locator('tr', { hasText: '시험 영상' }).locator('button').click(); await page.getByText('아직 포스트가 없어요').waitFor();
+  await page.goto(B + '/studio'); await settled(); await nav('작품 관리'); await page.click('.studio-works-tab:has-text("개별 포스트")'); page.on('dialog', (d) => d.accept());
+  const del = page.locator('tr', { hasText: '시험 영상' }).locator('button'), removed = () => (existsSync(REMOVED) ? readFileSync(REMOVED, 'utf8').split('\n') : []);
+  const paths = (await (await api('GET', '/posts/' + url.split('/').pop())).json()).images.map((i) => i.url.split('/public/images/')[1]);
+  const other = await api('DELETE', '/posts/pst_demo01'); ok('남의 포스트 삭제 거절', other.status() === 403, String(other.status()));
+  writeFileSync(FAIL, ''); try { await del.click(); await page.getByText('파일을 지우지 못해').waitFor(); } finally { rmSync(FAIL); }
+  ok('파일 삭제가 실패하면 포스트 유지', (await page.request.get(url)).status() === 200 && !paths.some((p) => removed().includes(p)));
+  await del.click(); await page.getByText('아직 포스트가 없어요').waitFor();
+  ok('영상·썸네일 파일도 삭제', paths.length === 2 && paths.every((p) => removed().includes(p)), paths.map((p) => p.split('.').pop()).join());
+  // 주소를 남의 파일로 바꿔도 내 파일만 지우고, 커버로 쓰는 이미지는 남긴다
+  const victim = 'post_page/usr_victim/img_victim.png', a = await mkFile('post_page', 'image/png'), b = await mkFile('post_page', 'image/png');
+  await api('PATCH', '/images/' + a, { url: 'https://fake.supabase.co/storage/v1/object/public/images/' + victim });
+  await api('POST', '/series', { title: '커버', genres: ['daily'], cover_image_id: b });
+  const p2 = await (await api('POST', '/posts', { title: 'y', image_ids: [a, b] })).json(); ok('시험 포스트 삭제', (await api('DELETE', '/posts/' + p2.id)).status() === 204);
+  const log = removed().join('\n'); ok('남의 파일은 안 지움', !log.includes('victim') && log.includes(a)); ok('커버로 쓰는 이미지는 남김', !log.includes(b));
   ok('삭제 후 404', (await page.request.get(url)).status() === 404);
 });
 ok('화면·보안 정책 오류 없음', errs.length === 0, errs.join(' | '));

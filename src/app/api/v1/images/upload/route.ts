@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { withErrors, jsonOk, badRequest, APIError } from '@/lib/api-error';
 import { requireUser } from '@/lib/auth/session';
 import { idFor } from '@/lib/id';
-import { createSignedUploadUrl } from '@/lib/storage';
+import { createSignedUploadUrl, storagePath } from '@/lib/storage';
 import { MEDIA_TYPES, VIDEO_TYPE, MAX_VIDEO_SIZE, maxSizeFor } from '@/lib/media';
 
 export const runtime = 'nodejs';
@@ -26,15 +26,6 @@ const UploadSchema = z.object({
   .refine((v) => (v.purpose === 'post_video') === (v.content_type === VIDEO_TYPE), '영상은 포스트에만 올릴 수 있습니다.')
   .refine((v) => (v.file_size ?? 0) <= maxSizeFor(v.content_type), '파일이 너무 큽니다.');
 
-function extFor(ct: string): string {
-  return ct === 'image/jpeg' ? 'jpg'
-       : ct === 'image/png'  ? 'png'
-       : ct === 'image/webp' ? 'webp'
-       : ct === 'image/gif'  ? 'gif'
-       : ct === VIDEO_TYPE   ? 'mp4'
-       : 'bin';
-}
-
 export const POST = withErrors(async (req: NextRequest) => {
   const { user } = await requireUser(req);
 
@@ -46,7 +37,7 @@ export const POST = withErrors(async (req: NextRequest) => {
   const { purpose, content_type, file_size, width, height } = parsed.data;
 
   const id = idFor.image();
-  const path = `${purpose}/${user.id}/${id}.${extFor(content_type)}`;
+  const path = storagePath({ id, purpose, uploaderId: user.id }, content_type);
 
   let signedUrl: string; let publicUrl: string; let token: string;
   try {
