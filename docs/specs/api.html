@@ -851,6 +851,28 @@
       </div>
     </div>
 
+    <div class="endpoint" id="ep-pwd-change">
+      <div class="endpoint-head">
+        <span class="method method-post">POST</span>
+        <code class="endpoint-path">/api/v1/auth/password</code>
+        <span class="auth-tag auth-user">USER</span>
+      </div>
+      <p class="endpoint-desc">로그인한 상태에서 비밀번호 변경. 요청한 기기만 새 토큰을 받고, 기존 액세스·refresh 토큰은 모두 즉시 무효.</p>
+      <div class="req-res">
+        <div>
+          <div class="block-label">Request Body</div>
+<pre><code>{
+  "current_password": "Str0ng!Pass",
+  "new_password": "N3wStr0ng!Pass"
+}</code></pre>
+        </div>
+        <div>
+          <div class="block-label"><span class="status-pill status-200">200 OK</span></div>
+<pre><code>{ "access_token": "eyJ...", "expires_in": 3600, "token_type": "Bearer" }</code></pre>
+        </div>
+      </div>
+    </div>
+
     <div class="endpoint" id="ep-me">
       <div class="endpoint-head">
         <span class="method method-get">GET</span>

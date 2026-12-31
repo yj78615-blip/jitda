@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef, Fragment } from 'react';
 import Link from 'next/link';
-import { useAuth, authFetch, type AuthUser } from '@/lib/auth-context';
+import { useAuth, authFetch, changePassword, type AuthUser } from '@/lib/auth-context';
 import { uploadImage, pickImages, errorText, IMAGE_ACCEPT } from '@/lib/upload-image';
 import { checkVideo, captureFrame } from '@/lib/video-file';
 import { VIDEO_TYPE } from '@/lib/media';
@@ -1207,6 +1207,47 @@ function PayoutsSection() {
    Settings
    ================================================================ */
 
+function PasswordForm() {
+  const [form, setForm] = useState({ current: '', next: '', again: '' });
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'danger' | 'success'; text: string } | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (form.next !== form.again) { setMsg({ tone: 'danger', text: '새 비밀번호가 서로 다릅니다.' }); return; }
+    setSaving(true); setMsg(null);
+    try {
+      await changePassword(form.current, form.next);
+      setForm({ current: '', next: '', again: '' });
+      setMsg({ tone: 'success', text: '비밀번호를 바꿨습니다. 다른 기기에서는 모두 로그아웃됩니다.' });
+    } catch (err) {
+      setMsg({ tone: 'danger', text: errorText(err) });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const field = (key: keyof typeof form, label: string, autoComplete: string) => (
+    <div>
+      <label htmlFor={`pw-${key}`} className="studio-kpi-label" style={{ marginBottom: 6, display: 'block' }}>{label}</label>
+      <input id={`pw-${key}`} type="password" autoComplete={autoComplete} required maxLength={128} disabled={saving}
+        value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} style={INPUT_STYLE} />
+    </div>
+  );
+  return (
+    <form onSubmit={submit} className="studio-card" style={{ marginBottom: 16, display: 'grid', gap: 14 }}>
+      <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>비밀번호 변경</h3>
+      {field('current', '현재 비밀번호', 'current-password')}
+      {field('next', '새 비밀번호 (10자 이상)', 'new-password')}
+      {field('again', '새 비밀번호 확인', 'new-password')}
+      {msg && <FormMsg tone={msg.tone}>{msg.text}</FormMsg>}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button type="submit" className="btn studio-btn-accent" disabled={saving}>{saving ? '바꾸는 중...' : '비밀번호 바꾸기'}</button>
+      </div>
+    </form>
+  );
+}
+
 function SettingsSection({ user }: { user: AuthUser | null }) {
   return (
     <>
@@ -1230,6 +1271,8 @@ function SettingsSection({ user }: { user: AuthUser | null }) {
           </div>
         </div>
       </div>
+
+      <PasswordForm />
 
       <div className="studio-card" style={{ padding: '60px 24px', textAlign: 'center' }}>
         <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 8 }}>

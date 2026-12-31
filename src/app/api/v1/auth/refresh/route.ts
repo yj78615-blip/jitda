@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { withErrors, unauthorized, jsonOk } from '@/lib/api-error';
 import {
   ACCESS_TOKEN_TTL_SEC, REFRESH_TOKEN_TTL_SEC,
-  issueRefreshToken, hashRefreshToken, signAccessToken,
+  issueRefreshToken, hashRefreshToken, signAccessToken, passwordVersion,
 } from '@/lib/auth/tokens';
 import { REFRESH_COOKIE, REFRESH_COOKIE_OPTS } from '@/lib/auth/session';
 
@@ -33,7 +33,7 @@ export const POST = withErrors(async (req: NextRequest) => {
       user: {
         select: {
           id: true, role: true, handle: true, status: true,
-          displayName: true, bio: true, createdAt: true,
+          displayName: true, bio: true, createdAt: true, passwordHash: true,
         },
       },
     },
@@ -78,6 +78,7 @@ export const POST = withErrors(async (req: NextRequest) => {
     sub: record.user.id,
     role: record.user.role,
     handle: record.user.handle,
+    pv: passwordVersion(record.user.passwordHash),
   });
 
   const res = jsonOk({

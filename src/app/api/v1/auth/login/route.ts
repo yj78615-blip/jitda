@@ -8,7 +8,7 @@ import { LoginSchema } from '@/lib/schemas/auth';
 import { zodErrorToFields } from '@/lib/schemas/common';
 import { burnCpuLikeAVerify, verifyPassword } from '@/lib/auth/password';
 import {
-  signAccessToken, issueRefreshToken, ACCESS_TOKEN_TTL_SEC, REFRESH_TOKEN_TTL_SEC,
+  signAccessToken, passwordVersion, issueRefreshToken, ACCESS_TOKEN_TTL_SEC, REFRESH_TOKEN_TTL_SEC,
 } from '@/lib/auth/tokens';
 import {
   checkLoginLockout, recordLoginAttempt, getClientIp,
@@ -64,7 +64,7 @@ export const POST = withErrors(async (req: NextRequest) => {
   // Phase 2 — JWT 발급 + 성공 기록 + 토큰 저장을 병렬로 (2 RTT → 1 RTT)
   const refresh = issueRefreshToken();
   const [accessToken] = await Promise.all([
-    signAccessToken({ sub: user.id, role: user.role, handle: user.handle }),
+    signAccessToken({ sub: user.id, role: user.role, handle: user.handle, pv: passwordVersion(user.passwordHash) }),
     recordLoginAttempt({ email, ip, userAgent, userId: user.id }, true),
     db.refreshToken.create({
       data: {

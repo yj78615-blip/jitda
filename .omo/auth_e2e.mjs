@@ -1,9 +1,9 @@
-// 인증 E2E: node .omo/auth_e2e.mjs [주소]  (데모 계정 사용, 개발 서버 필요)
+// 인증 E2E: node .omo/auth_e2e.mjs [주소]  (데모 계정 사용, 개발 서버 필요. 라이브는 비밀번호가 다르므로 E2E_PASSWORD 로 넘긴다)
 import fs from 'fs';
 import { chromium } from 'playwright';
 const B=process.argv[2]??'http://localhost:3000';
 const seed=fs.readFileSync(new URL('../prisma/seed.ts',import.meta.url),'utf8');
-const email=seed.match(/email: '(.*?)'/)[1], pw=seed.match(/password: '(.*?)'/)[1];
+const email=seed.match(/email: '(.*?)'/)[1], pw=process.env.E2E_PASSWORD??seed.match(/password: '(.*?)'/)[1];
 const br=await chromium.launch(); const ctx=await br.newContext(); const page=await ctx.newPage();
 let fail=0; const ok=(n,c,x='')=>{console.log(c?'통과':'실패',n,x); if(!c)fail++;};
 const settled=p=>p.waitForFunction(()=>document.querySelector('.user-nav')&&!document.querySelector('.user-nav span.btn'),null,{timeout:40000});
