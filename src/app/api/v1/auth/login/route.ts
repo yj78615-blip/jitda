@@ -38,7 +38,7 @@ export const POST = withErrors(async (req: NextRequest) => {
     db.user.findUnique({
       where: { email },
       select: {
-        id: true, passwordHash: true, role: true, handle: true, displayName: true,
+        id: true, passwordHash: true, role: true, handle: true, displayName: true, bio: true,
         status: true, emailVerifiedAt: true,
       },
     }),
@@ -86,7 +86,7 @@ export const POST = withErrors(async (req: NextRequest) => {
       handle: user.handle,
       display_name: user.displayName,
       avatar_url: null,
-      bio: null,
+      bio: user.bio,
       is_author: true,
       created_at: new Date().toISOString(),
     },

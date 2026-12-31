@@ -115,6 +115,24 @@ await step('작품이 많을 때', async () => {
   await page.goto(B + '/studio'); await settled(); await nav('작품 관리'); await page.waitForSelector('.studio-row-actions');
   const n = await page.locator('.studio-row-actions').count(); ok('작품 55개 모두 표시', n === 55, String(n));
 });
+await step('프로필 수정', async () => {
+  const name = '새이름' + id, first = '첫 줄 소개', api = (h, b) => fetch(B + '/api/v1/users/me', { method: 'PATCH', headers: { 'content-type': 'application/json', ...h }, body: JSON.stringify(b) });
+  await page.goto(B + '/studio'); await settled(); await nav('설정');
+  const f = page.locator('form', { has: page.locator('#p-name') }), save = () => f.locator('button[type=submit]').click();
+  await page.fill('#p-name', '   '); await save(); await f.getByText('한 글자 이상').waitFor(); ok('빈 이름 안내', true);
+  await page.fill('#p-name', name); await page.fill('#p-bio', first + '\n둘째 줄 <b>x</b>'); await save(); await f.getByText('프로필을 저장했습니다').waitFor();
+  if (process.argv[3]) await f.screenshot({ path: process.argv[3] + '-profile.png' });
+  ok('오른쪽 위 이름 바로 반영', (await page.locator('.user-nav').innerText()).includes(name));
+  await f.getByText('작가 페이지 보기').click(); await page.locator('.hero-name').waitFor();
+  ok('작가 페이지 이름·소개글', await page.locator('.hero-name').innerText() === name && await page.locator('.hero-bio').innerText() === first + '\n둘째 줄 <b>x</b>');
+  if (process.argv[3]) await page.screenshot({ path: process.argv[3] + '-author.png' });
+  // 로그인 직후 이름만 바꿔도 소개글이 지워지지 않아야 한다
+  const r = await fetch(B + '/api/v1/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: pw }) }), d = await r.json(), H = { authorization: 'Bearer ' + d.access_token };
+  ok('로그인 응답에 소개글', d.user.bio?.startsWith(first));
+  const u = (await (await api(H, { display_name: name })).json()).user; ok('이름만 보내면 소개글 유지', u.bio?.startsWith(first));
+  ok('501자·모르는 필드·비로그인 거절', (await api(H, { bio: 'a'.repeat(501) })).status === 422 && (await api(H, { role: 'ADMIN' })).status === 422 && (await api({}, { bio: 'x' })).status === 401);
+  ok('빈 소개글은 비움', (await (await api(H, { bio: ' ' })).json()).user.bio === null);
+});
 await step('비밀번호 변경', async () => {
   const next = `Nv7#${id}Wkzt`, auth = (p, o) => fetch(B + '/api/v1' + p, { ...o, headers: { 'content-type': 'application/json', ...o?.headers } });
   // 다른 기기: 토큰과 갱신 쿠키를 가진 채로 남아 있다

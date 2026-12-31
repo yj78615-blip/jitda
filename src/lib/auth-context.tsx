@@ -18,6 +18,7 @@ export interface AuthState {
   user: AuthUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  updateProfile: (body: { display_name: string; bio: string }) => Promise<void>;
   signup: (body: { email: string; password: string; display_name: string; handle: string }) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -124,6 +125,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user ?? null);
   }, []);
 
+  const updateProfile = useCallback(async (body: { display_name: string; bio: string }) => {
+    const res = await authFetch('/api/v1/users/me', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => null) as {
+      user?: AuthUser; error?: { message: string; details?: { fields?: Record<string, string> } };
+    } | null;
+    if (!res.ok || !data?.user) {
+      throw new Error(Object.values(data?.error?.details?.fields ?? {})[0] ?? data?.error?.message ?? '프로필을 저장하지 못했습니다.');
+    }
+    setUser(data.user);
+  }, []);
+
   const signup = useCallback(async (body: { email: string; password: string; display_name: string; handle: string }) => {
     const res = await fetch('/api/v1/auth/signup', {
       method: 'POST',
@@ -156,7 +172,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout, refresh }}>
+    <AuthContext.Provider value={{ user, loading, login, signup, updateProfile, logout, refresh }}>
       {children}
     </AuthContext.Provider>
   );

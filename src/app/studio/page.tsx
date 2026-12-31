@@ -1207,6 +1207,54 @@ function PayoutsSection() {
    Settings
    ================================================================ */
 
+function ProfileForm({ user }: { user: AuthUser }) {
+  const { updateProfile } = useAuth();
+  const [name, setName] = useState(user.display_name);
+  const [bio, setBio] = useState(user.bio ?? '');
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<{ tone: 'danger' | 'success'; text: string } | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true); setMsg(null);
+    try {
+      await updateProfile({ display_name: name, bio });
+      setMsg({ tone: 'success', text: '프로필을 저장했습니다.' });
+    } catch (err) {
+      setMsg({ tone: 'danger', text: errorText(err) });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const label = { marginBottom: 6, display: 'block' };
+  return (
+    <form onSubmit={submit} className="studio-card" style={{ marginBottom: 16, display: 'grid', gap: 14 }}>
+      <h3 style={{ fontSize: 15, fontWeight: 700, margin: 0 }}>프로필</h3>
+      <div>
+        <label htmlFor="p-name" className="studio-kpi-label" style={label}>표시 이름</label>
+        <input id="p-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={30}
+          autoComplete="nickname" disabled={saving} style={INPUT_STYLE} />
+      </div>
+      <div>
+        <label htmlFor="p-bio" className="studio-kpi-label" style={label}>소개글 ({bio.length}/500)</label>
+        <textarea id="p-bio" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={500} rows={4}
+          disabled={saving} placeholder="작가 페이지에 보이는 소개예요."
+          style={{ ...INPUT_STYLE, resize: 'vertical', fontFamily: 'inherit' }} />
+      </div>
+      <div>
+        <div className="studio-kpi-label" style={label}>핸들</div>
+        <div className="studio-table-title">@{user.handle}</div>
+      </div>
+      {msg && <FormMsg tone={msg.tone}>{msg.text}</FormMsg>}
+      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8 }}>
+        <Link href={`/profile?handle=${user.handle}`} className="btn btn-ghost">작가 페이지 보기</Link>
+        <button type="submit" className="btn studio-btn-accent" disabled={saving}>{saving ? '저장 중...' : '프로필 저장'}</button>
+      </div>
+    </form>
+  );
+}
+
 function PasswordForm() {
   const [form, setForm] = useState({ current: '', next: '', again: '' });
   const [saving, setSaving] = useState(false);
@@ -1258,19 +1306,7 @@ function SettingsSection({ user }: { user: AuthUser | null }) {
         </div>
       </div>
 
-      <div className="studio-card" style={{ marginBottom: 16 }}>
-        <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 16 }}>프로필</h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div>
-            <label className="studio-kpi-label" style={{ marginBottom: 4 }}>표시 이름</label>
-            <div className="studio-table-title">{user?.display_name || '—'}</div>
-          </div>
-          <div>
-            <label className="studio-kpi-label" style={{ marginBottom: 4 }}>핸들</label>
-            <div className="studio-table-title">@{user?.handle || '—'}</div>
-          </div>
-        </div>
-      </div>
+      {user && <ProfileForm key={user.id} user={user} />}
 
       <PasswordForm />
 

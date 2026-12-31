@@ -955,7 +955,7 @@ Header: Authorization: Bearer &lt;token&gt;</code></pre>
         <code class="endpoint-path">/api/v1/users/me</code>
         <span class="auth-tag auth-user">USER</span>
       </div>
-      <p class="endpoint-desc">프로필 필드 수정. 모든 필드 선택.</p>
+      <p class="endpoint-desc">프로필 필드 수정. 모든 필드 선택. 현재 구현은 display_name(30자)과 bio(500자)만 받고, 나머지 필드는 422.</p>
       <div class="req-res">
         <div>
           <div class="block-label">Request Body</div>
