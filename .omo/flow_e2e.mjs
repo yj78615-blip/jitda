@@ -126,6 +126,13 @@ await step('프로필 수정', async () => {
   await f.getByText('작가 페이지 보기').click(); await page.locator('.hero-name').waitFor();
   ok('작가 페이지 이름·소개글', await page.locator('.hero-name').innerText() === name && await page.locator('.hero-bio').innerText() === first + '\n둘째 줄 <b>x</b>');
   if (process.argv[3]) await page.screenshot({ path: process.argv[3] + '-author.png' });
+  for (const w of [1280, 800, 560, 390]) {
+    await page.setViewportSize({ width: w, height: 800 });
+    const m = await page.evaluate(() => { const q = (s) => document.querySelector(s).getBoundingClientRect(), b = q('.banner'), s = q('.stats'); return { gap: q('.hero-name').top - b.bottom, full: Math.abs(s.width - b.width) < 1, fit: document.documentElement.scrollWidth <= innerWidth }; });
+    ok(`작가 페이지 ${w}px 이름이 배너 아래·팔로워 줄 전체 폭`, m.gap >= 0 && m.full && m.fit);
+    if (process.argv[3]) await page.screenshot({ path: `${process.argv[3]}-author-${w}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
   // 로그인 직후 이름만 바꿔도 소개글이 지워지지 않아야 한다
   const r = await fetch(B + '/api/v1/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: pw }) }), d = await r.json(), H = { authorization: 'Bearer ' + d.access_token };
   ok('로그인 응답에 소개글', d.user.bio?.startsWith(first));

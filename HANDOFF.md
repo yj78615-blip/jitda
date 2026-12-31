@@ -157,7 +157,7 @@ npx tsc --noEmit  # 커밋 전 필수
 
 **검증 도구**
 - `node .omo/auth_e2e.mjs [주소]` — 인증 19항목 (데모 계정, 서버 필요)
-- `node .omo/flow_e2e.mjs [주소]` — 가입·로그인 이동·업로드·회차 편집·개수 표시·프로필 수정·비밀번호 변경 44항목. **시험용 DB 전용**(계정·작품을 만든다), 로컬 주소만 허용. 가짜 Storage 로 서버를 띄우는 법은 `.omo/fake_storage.mjs` 첫 줄
+- `node .omo/flow_e2e.mjs [주소]` — 가입·로그인 이동·업로드·회차 편집·개수 표시·프로필 수정·작가 페이지 배치·비밀번호 변경 48항목. **시험용 DB 전용**(계정·작품을 만든다), 로컬 주소만 허용. 가짜 Storage 로 서버를 띄우는 법은 `.omo/fake_storage.mjs` 첫 줄
 - `node .omo/video_e2e.mjs [주소]` — 영상 포스트 규칙·게시·재생, 포스트·회차·작품 삭제 42항목. flow_e2e 와 같은 조건 + ffmpeg. 서버는 3000번 포트여야 한다(다른 포트는 미들웨어가 HTTPS 로 보냄)
 - 운영 빌드로 시험: `npm run build` 후 `NODE_ENV=production node node_modules/next/dist/bin/next start -p 3000`
 - 토큰 만료 재현: `src/lib/auth/tokens.ts` 의 `ACCESS_TOKEN_TTL_SEC` 를 임시로 3초로 빌드 (끝나면 원복 확인)

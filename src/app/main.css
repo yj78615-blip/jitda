@@ -838,10 +838,10 @@
   .hero {
     padding: 0 40px;
     display: grid;
-    grid-template-columns: auto minmax(0, 520px) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: "avatar info actions";
     gap: 24px;
-    align-items: flex-end;
+    align-items: start;
     margin-top: -60px;
     position: relative;
     z-index: 2;
@@ -855,7 +855,6 @@
         "actions actions";
       padding: 0 20px 20px;
     }
-    .hero-actions { grid-area: actions; justify-content: flex-start; }
   }
   @media (max-width: 500px) {
     .hero {
@@ -876,10 +875,12 @@
     text-shadow: 0 2px 12px rgba(0,0,0,0.2);
   }
   @media (max-width: 640px) { .hero-avatar { width: 96px; height: 96px; font-size: 40px; border-width: 4px; } }
-  .hero-info { grid-area: info; padding-bottom: 4px; min-width: 0; }
+  /* 배너와 겹치는 60px 아래에서 시작해야 글자가 배너 위에 올라가지 않는다 */
+  .hero-info { grid-area: info; padding: 72px 0 4px; min-width: 0; }
+  @media (max-width: 500px) { .hero-info { padding-top: 0; } }
   .hero-name {
     font-size: 30px; font-weight: 800; letter-spacing: -0.03em; color: var(--ink);
-    line-height: 1.1;
+    line-height: 1.1; overflow-wrap: anywhere;
   }
   @media (max-width: 640px) { .hero-name { font-size: 24px; } }
   .hero-handle {
@@ -904,9 +905,10 @@
 
   .hero-actions {
     grid-area: actions;
-    display: flex; gap: 8px; align-self: flex-end;
-    padding-bottom: 4px;
+    display: flex; gap: 8px; flex-wrap: wrap;
+    padding: 72px 0 4px;
   }
+  @media (max-width: 900px) { .hero-actions { padding-top: 0; } }
   .act-btn {
     height: 40px; padding: 0 18px; border-radius: 999px;
     font-weight: 700; font-size: 14px;
@@ -937,9 +939,8 @@
     font-size: 13px; color: var(--muted);
     overflow-x: auto; scrollbar-width: none;
     background: color-mix(in oklab, var(--surface) 40%, transparent);
-    max-width: 640px;
   }
-  @media (max-width: 640px) { .stats { padding: 14px 20px; gap: 20px; max-width: none; } }
+  @media (max-width: 640px) { .stats { padding: 14px 20px; gap: 20px; } }
   .stat { display: flex; gap: 6px; align-items: baseline; white-space: nowrap; }
   .stat .num {
     color: var(--ink); font-weight: 800; font-size: 16px;
