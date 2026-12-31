@@ -889,6 +889,7 @@
   .hero-bio {
     margin-top: 14px; font-size: 14.5px; color: var(--ink-2);
     line-height: 1.55; max-width: 60ch;
+    white-space: pre-line; overflow-wrap: anywhere;
   }
   .hero-links {
     display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap;

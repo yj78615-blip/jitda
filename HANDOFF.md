@@ -84,6 +84,7 @@ npx tsc --noEmit  # 커밋 전 필수
 - 인증 API 호출은 반드시 `authFetch(url, init)` 사용. 직접 `Bearer` 붙이지 말 것 (`getAccessToken` 은 삭제됨)
 - refresh 토큰은 1회용 회전. `src/app/api/v1/auth/refresh/route.ts` 가 **교체 후 10초 안**의 재사용만 허용(응답 유실 구제). 로그아웃된 토큰은 유예 없음
 
+- 이름·소개글 수정은 스튜디오 설정(`PATCH /api/v1/users/me`, 소개글 500자). 핸들·아바타·배너·링크는 아직 받지 않고 422 로 거절한다
 - 비밀번호 변경은 스튜디오 설정(`/api/v1/auth/password`). 액세스 토큰의 `pv` 가 저장된 해시와 다르면 `requireUser` 가 거절하므로, 바꾸는 즉시 다른 기기가 끊긴다
 - 데모 계정의 시험용 비밀번호는 공개 저장소에 있다. **라이브에서는 바꿔 쓰고, 새 값은 저장소·채팅에 적지 말 것.** 시드를 다시 돌려도 기존 비밀번호는 유지된다. 라이브 인증 검사는 `E2E_PASSWORD` 로 넘긴다
 
@@ -156,7 +157,7 @@ npx tsc --noEmit  # 커밋 전 필수
 
 **검증 도구**
 - `node .omo/auth_e2e.mjs [주소]` — 인증 19항목 (데모 계정, 서버 필요)
-- `node .omo/flow_e2e.mjs [주소]` — 가입·로그인 이동·업로드·회차 편집·개수 표시·비밀번호 변경 37항목. **시험용 DB 전용**(계정·작품을 만든다), 로컬 주소만 허용. 가짜 Storage 로 서버를 띄우는 법은 `.omo/fake_storage.mjs` 첫 줄
+- `node .omo/flow_e2e.mjs [주소]` — 가입·로그인 이동·업로드·회차 편집·개수 표시·프로필 수정·비밀번호 변경 44항목. **시험용 DB 전용**(계정·작품을 만든다), 로컬 주소만 허용. 가짜 Storage 로 서버를 띄우는 법은 `.omo/fake_storage.mjs` 첫 줄
 - `node .omo/video_e2e.mjs [주소]` — 영상 포스트 규칙·게시·재생, 포스트·회차·작품 삭제 42항목. flow_e2e 와 같은 조건 + ffmpeg. 서버는 3000번 포트여야 한다(다른 포트는 미들웨어가 HTTPS 로 보냄)
 - 운영 빌드로 시험: `npm run build` 후 `NODE_ENV=production node node_modules/next/dist/bin/next start -p 3000`
 - 토큰 만료 재현: `src/lib/auth/tokens.ts` 의 `ACCESS_TOKEN_TTL_SEC` 를 임시로 3초로 빌드 (끝나면 원복 확인)
