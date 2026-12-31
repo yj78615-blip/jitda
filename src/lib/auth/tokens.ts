@@ -20,10 +20,14 @@ export interface AccessTokenClaims {
   sub: string;         // user id
   role: 'USER' | 'CREATOR' | 'ADMIN';
   handle: string;
+  pv: string;          // 비밀번호 버전. 비밀번호가 바뀌면 이전 토큰을 바로 막는다
 }
 
+/** 저장된 해시에서 만든 짧은 표식. 원문이나 해시는 알아낼 수 없다. */
+export const passwordVersion = (passwordHash: string | null) => sha256(passwordHash ?? '').slice(0, 16);
+
 export async function signAccessToken(claims: AccessTokenClaims): Promise<string> {
-  return await new SignJWT({ role: claims.role, handle: claims.handle })
+  return await new SignJWT({ role: claims.role, handle: claims.handle, pv: claims.pv })
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(claims.sub)
     .setIssuer(ISSUER())
@@ -37,7 +41,8 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenClaim
   if (typeof payload.sub !== 'string') throw new Error('sub missing');
   if (payload.role !== 'USER' && payload.role !== 'CREATOR' && payload.role !== 'ADMIN') throw new Error('role missing');
   if (typeof payload.handle !== 'string') throw new Error('handle missing');
-  return { sub: payload.sub, role: payload.role, handle: payload.handle };
+  // 예전 토큰에는 pv 가 없다 → 빈 값이라 requireUser 에서 401, 클라가 갱신해 새로 받는다
+  return { sub: payload.sub, role: payload.role, handle: payload.handle, pv: typeof payload.pv === 'string' ? payload.pv : '' };
 }
 
 // Refresh token 은 JWT 가 아닌 불투명 랜덤 토큰 (256bit).

@@ -115,5 +115,22 @@ await step('작품이 많을 때', async () => {
   await page.goto(B + '/studio'); await settled(); await nav('작품 관리'); await page.waitForSelector('.studio-row-actions');
   const n = await page.locator('.studio-row-actions').count(); ok('작품 55개 모두 표시', n === 55, String(n));
 });
+await step('비밀번호 변경', async () => {
+  const next = `Nv7#${id}Wkzt`, auth = (p, o) => fetch(B + '/api/v1' + p, { ...o, headers: { 'content-type': 'application/json', ...o?.headers } });
+  // 다른 기기: 토큰과 갱신 쿠키를 가진 채로 남아 있다
+  const r = await auth('/auth/login', { method: 'POST', body: JSON.stringify({ email, password: pw }) });
+  const other = 'Bearer ' + (await r.json()).access_token, ck = r.headers.get('set-cookie').split(';')[0], me = (t) => auth('/auth/me', { headers: { authorization: t } }).then((x) => x.status);
+  ok('바꾸기 전 다른 기기 200', await me(other) === 200);
+  await page.goto(B + '/studio'); await settled(); await nav('설정');
+  const f = page.locator('form', { hasText: '비밀번호 변경' }), go = async (a, b, c) => { await page.fill('#pw-current', a); await page.fill('#pw-next', b); await page.fill('#pw-again', c); await f.locator('button').click(); };
+  await go(pw, next, next + 'x'); await f.getByText('서로 다릅니다').waitFor(); await go('wrong', next, next); await f.getByText('현재 비밀번호가 올바르지').waitFor();
+  await go(pw, 'short', 'short'); await f.getByText('10자 이상이어야').waitFor(); await go(pw, pw, pw); await f.getByText('지금과 다른').waitFor(); ok('잘못된 입력 안내', true);
+  ok('실패하면 그대로', await me(other) === 200);
+  await go(pw, next, next); await f.getByText('비밀번호를 바꿨습니다').waitFor(); if (process.argv[3]) await f.screenshot({ path: process.argv[3] + '-pw.png' });
+  ok('다른 기기 토큰 즉시 차단', await me(other) === 401); ok('다른 기기 갱신 차단', (await auth('/auth/refresh', { method: 'POST', headers: { cookie: ck } })).status === 401);
+  await nav('업로드'); await series('변경 뒤 작품'); ok('이 기기는 계속 사용', true); await page.reload(); await settled(); ok('새로고침해도 로그인 유지', await page.locator('.btn-logout').count() > 0);
+  const inn = (p) => auth('/auth/login', { method: 'POST', body: JSON.stringify({ email, password: p }) }).then((x) => x.status); ok('옛 비밀번호 거절·새 비밀번호 로그인', await inn(pw) === 401 && await inn(next) === 200);
+  await page.setViewportSize({ width: 390, height: 844 }); await nav('설정'); ok('휴대폰 설정 화면 넘침 없음', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});
 ok('화면 오류 없음', errs.length === 0, errs.join(' | '));
 await br.close(); console.log('실패', fail); process.exit(fail ? 1 : 0);

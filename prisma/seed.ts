@@ -49,12 +49,12 @@ async function main() {
       authorProfile: { create: { subscriptionEnabled: true, subscriptionPrice: 4900 } },
       notificationSettings: { create: {} },
     },
-    update: { passwordHash, email: DEMO.email, displayName: DEMO.displayName },
+    update: { displayName: DEMO.displayName }, // 이미 있는 계정의 비밀번호는 되돌리지 않는다 (저장소가 공개라 이 값은 누구나 안다)
   });
   // Series는 authorId 로 참조 — 기존 유저 id 확인
   const seededUser = await db.user.findUnique({ where: { handle: DEMO.handle } });
   const authorId = seededUser!.id;
-  console.log(`✓ user @${DEMO.handle} (${DEMO.email} / ${DEMO.password})`);
+  console.log(`✓ user @${DEMO.handle} (${DEMO.email}, 새로 만들 때만 시험용 비밀번호)`);
 
   const now = new Date();
   for (const s of SERIES) {

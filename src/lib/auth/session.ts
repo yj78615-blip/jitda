@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
 import { db } from '@/lib/db';
-import { verifyAccessToken, type AccessTokenClaims, REFRESH_TOKEN_TTL_SEC } from './tokens';
+import { verifyAccessToken, passwordVersion, type AccessTokenClaims, REFRESH_TOKEN_TTL_SEC } from './tokens';
 import { unauthorized } from '@/lib/api-error';
 
 // 쿠키 이름·플래그
@@ -33,11 +33,13 @@ export async function requireUser(req: NextRequest) {
   const sess = await getSessionFromRequest(req);
   if (!sess) throw unauthorized();
   // 유저가 살아있는지 & 상태 확인 (SUSPENDED 등 즉시 반영)
-  const user = await db.user.findUnique({
+  const found = await db.user.findUnique({
     where: { id: sess.sub },
-    select: { id: true, role: true, handle: true, status: true, displayName: true },
+    select: { id: true, role: true, handle: true, status: true, displayName: true, passwordHash: true },
   });
-  if (!user || user.status !== 'ACTIVE') throw unauthorized();
+  if (!found || found.status !== 'ACTIVE') throw unauthorized();
+  const { passwordHash, ...user } = found;
+  if (sess.pv !== passwordVersion(passwordHash)) throw unauthorized(); // 발급 뒤 비밀번호가 바뀜
   return { ...sess, user };
 }
 

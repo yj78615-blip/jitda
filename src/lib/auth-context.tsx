@@ -73,6 +73,26 @@ export async function authFetch(url: string, init: RequestInit = {}): Promise<Re
   return accessToken ? send() : res;
 }
 
+/** 비밀번호 변경. 성공하면 이 기기만 로그인이 유지되고 다른 기기는 모두 끊긴다. */
+export async function changePassword(current: string, next: string): Promise<void> {
+  if (!(await refreshSession())) throw new Error('로그인이 만료되었습니다. 다시 로그인해주세요.');
+  // 쿠키가 바뀌므로 다른 탭의 갱신과 겹치지 않게 잠근다 (authFetch 는 안에서 다시 잠가 멈춘다)
+  await withAuthLock(async () => {
+    const res = await fetch('/api/v1/auth/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ current_password: current, new_password: next }),
+    });
+    const data = await res.json().catch(() => null) as {
+      access_token?: string; error?: { message: string; details?: { fields?: Record<string, string> } };
+    } | null;
+    if (!res.ok || !data?.access_token) {
+      throw new Error(Object.values(data?.error?.details?.fields ?? {})[0] ?? data?.error?.message ?? '비밀번호를 바꾸지 못했습니다.');
+    }
+    accessToken = data.access_token;
+  });
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);

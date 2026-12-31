@@ -15,6 +15,11 @@ export const LoginSchema = z.object({
 });
 export type LoginBody = z.infer<typeof LoginSchema>;
 
+export const ChangePasswordSchema = z.object({
+  current_password: z.string().min(1, '현재 비밀번호를 입력해주세요.').max(128),
+  new_password: zPassword,
+});
+
 export const RefreshSchema = z.object({
   refresh_token: z.string().optional(), // 쿠키가 우선, body는 fallback
 });
